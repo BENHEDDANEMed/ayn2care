@@ -3,3 +3,4 @@
 - Sortie : 6 probabilités : chute, au_sol_apres_chute, s_asseoir, se_pencher_ramasser, s_allonger_volontaire, autre.
 - Fichier modèle : models/model.onnx (non versionné, partagé hors git).
 - Données prêtes : data/processed/<dataset>/<sujet>_<clip>.npz (X, y, fps, t_debut_chute).
+- Entraînement : Kaggle (GPU gratuit). Le modèle final est exporté en ONNX depuis le notebook, puis téléchargé et partagé hors git.

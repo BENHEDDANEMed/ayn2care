@@ -27,7 +27,7 @@ Qui est A et qui est B : à décider entre Zineb et Mohamed.
 | A3 | Analyse exploratoire des données (déséquilibre, durées, fps) | Notebook EDA | 3 |
 | A4 | Pipeline de prétraitement : YOLO-pose + ByteTrack, nettoyage, normalisation, fenêtrage, augmentation (train seul) | `preprocess.py` + `.npz` | 4 |
 | A5 | Justifier les méthodes : Transformer temporel vs GRU (option ST-GCN) | Tableau de choix | 5 |
-| A6 | Entraînement (Azure ML, Colab en secours), suivi des courbes | Notebooks + logs | 6 |
+| A6 | Entraînement (Kaggle, GPU gratuit), suivi des courbes | Notebooks + logs | 6 |
 | A7 | Sauvegarde du prétraitement + export ONNX, test de parité | `model.onnx`, `preprocess.py` | 8 |
 | A8 | Stress-test : 20-30 clips (prière, assise basse) à filmer/annoter | Dossier `stress/` | 3 |
 
