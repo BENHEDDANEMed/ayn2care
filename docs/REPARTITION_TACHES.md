@@ -7,9 +7,7 @@ Basée sur les 12 étapes du cahier des charges et les 2 volets du sujet 16
 Qui est A et qui est B : à décider entre Zineb et Mohamed.
 
 ## Contrat d'interface (à figer en premier, 1 h ensemble)
-- Entrée du modèle : tenseur `(T, 17, 3)` = T images × 17 points (x, y, confiance), T = fenêtre 2-4 s, normalisé (bassin = origine).
-- Sortie : 6 probabilités (`chute, au_sol_apres_chute, s_asseoir, se_pencher_ramasser, s_allonger_volontaire, autre`), fichier `model.onnx`.
-- Format des données prêtes : `data/processed/<dataset>/<sujet>_<clip>.npz` (`X`, `y`, `fps`, `t_debut_chute`).
+- Formats, constantes et fonctions partagées : voir [CONTRAT.md](CONTRAT.md), seule référence.
 - B travaille sur un modèle factice (sortie aléatoire) tant que A n'a pas livré `model.onnx`.
 
 ## Tâches communes
