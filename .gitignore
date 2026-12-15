@@ -1,0 +1,12 @@
+data/raw/*
+data/processed/*
+stress/*
+models/*
+*.onnx
+*.mp4
+*.avi
+.env
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+!.gitkeep
