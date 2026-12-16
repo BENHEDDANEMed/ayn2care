@@ -1,0 +1,24 @@
+# A2 — Correspondance des labels vers les 6 classes. BROUILLON : voir "manuel" ci-dessous.
+classes: [chute, au_sol_apres_chute, s_asseoir, se_pencher_ramasser, s_allonger_volontaire, autre]
+
+le2i:   # annotation : fichier "video (i).txt" = image début chute, image fin chute (0 et 0 si pas de chute)
+  auto:
+    - {frames: "début..fin de chute", classe: chute}
+    - {frames: "après fin de chute, jusqu'à relevé ou fin de vidéo", classe: au_sol_apres_chute}  # à confirmer en visionnant
+    - {frames: "reste des vidéos avec chute", classe: autre}
+  manuel:   # les vidéos sans chute ne disent PAS quelle activité : s_asseoir / se_pencher / s_allonger / autre
+    - "visionner les ~48 vidéos sans chute, noter l'activité et les images (fichier videos_sans_chute.csv)"
+
+ur_fall:  # 30 séquences fall-XX, 40 séquences adl-XX (caméra 0, RGB)
+  auto:
+    - {seq: "fall-01..30", classe: chute, note: "début/fin exacts à déterminer ; l'accéléromètre ou les CSV de la source officielle peuvent aider"}
+  manuel:
+    - "adl-01..40 : la page officielle ne donne pas le type d'activité ; visionner chaque séquence et la ranger dans s_asseoir / se_pencher_ramasser / s_allonger_volontaire / autre"
+
+up_fall:  # à compléter quand le dataset est localisé
+  note: "11 activités avec noms officiels : 5 chutes -> chute ; marche/debout/saut -> autre ; ramasser -> se_pencher_ramasser ; assis -> s_asseoir ; allongé -> s_allonger_volontaire"
+
+split:
+  regle: "découpage par sujet, jamais par fenêtre"
+  train_val: [up_fall, ur_fall]   # ur_fall : pas d'identifiant de sujet publié -> découper par séquence et le dire dans le rapport
+  test_inter_dataset: [le2i]      # jamais vu à l'entraînement

@@ -1,0 +1,72 @@
+source,scene,name,classe
+le2i,Coffee_room_02,video (61),s_allonger_volontaire
+le2i,Coffee_room_02,video (63),autre
+le2i,Coffee_room_02,video (65),autre
+le2i,Coffee_room_02,video (66),autre
+le2i,Coffee_room_02,video (67),autre
+le2i,Coffee_room_02,video (68),s_asseoir
+le2i,Coffee_room_02,video (69),autre
+le2i,Coffee_room_02,video (70),s_asseoir
+le2i,Home_02,video (38),s_asseoir
+le2i,Home_02,video (39),s_asseoir
+le2i,Home_02,video (40),s_asseoir
+le2i,Home_02,video (41),s_asseoir
+le2i,Home_02,video (42),s_asseoir
+le2i,Home_02,video (43),s_asseoir
+le2i,Home_02,video (44),s_asseoir
+le2i,Home_02,video (45),s_asseoir
+le2i,Home_02,video (46),s_asseoir
+le2i,Home_02,video (47),s_asseoir
+le2i,Home_02,video (48),s_asseoir
+le2i,Home_02,video (49),s_asseoir
+le2i,Home_02,video (50),s_asseoir
+le2i,Home_02,video (51),s_asseoir
+le2i,Home_02,video (52),s_allonger_volontaire
+le2i,Home_02,video (53),s_allonger_volontaire
+le2i,Home_02,video (54),s_asseoir
+le2i,Home_02,video (55),s_asseoir
+le2i,Home_02,video (56),s_asseoir
+le2i,Home_02,video (57),s_asseoir
+le2i,Home_02,video (58),s_asseoir
+le2i,Home_02,video (59),s_asseoir
+le2i,Home_02,video (60),s_asseoir
+ur_fall,ur,adl-01-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-02-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-03-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-04-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-05-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-06-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-07-cam0-rgb,s_asseoir
+ur_fall,ur,adl-08-cam0-rgb,s_asseoir
+ur_fall,ur,adl-09-cam0-rgb,s_asseoir
+ur_fall,ur,adl-10-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-11-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-12-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-13-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-14-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-15-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-16-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-17-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-18-cam0-rgb,s_asseoir
+ur_fall,ur,adl-19-cam0-rgb,s_asseoir
+ur_fall,ur,adl-20-cam0-rgb,s_asseoir
+ur_fall,ur,adl-21-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-22-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-23-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-24-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-25-cam0-rgb,s_asseoir
+ur_fall,ur,adl-26-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-27-cam0-rgb,s_asseoir
+ur_fall,ur,adl-28-cam0-rgb,se_pencher_ramasser
+ur_fall,ur,adl-29-cam0-rgb,s_asseoir
+ur_fall,ur,adl-30-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-31-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-32-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-33-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-34-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-35-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-36-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-37-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-38-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-39-cam0-rgb,s_allonger_volontaire
+ur_fall,ur,adl-40-cam0-rgb,s_allonger_volontaire
