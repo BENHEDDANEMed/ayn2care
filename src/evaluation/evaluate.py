@@ -43,15 +43,17 @@ def alarmes(t, p, seuil):
     fermer(); return out
 
 
-def evaluer(P, y, group, t, chutes, seuil, videos=None):
-    """P (N, 6), y (N,), group (N,) identifiants, t (N,) centres en secondes. `videos` limite l'évaluation (ex. une scène)."""
+def evaluer(P, y, group, t, chutes, seuil, videos=None, decisions=None):
+    """P (N, 6), y (N,), group (N,) identifiants, t (N,) centres en secondes. `videos` limite l'évaluation (ex. une scène).
+    `decisions` = {vidéo: événements de decider} : seules les alertes confirmées comptent, à la place du seuil."""
     group = np.asarray(group).astype(str); present = set(group)
     vs = sorted(videos if videos is not None else present | set(chutes))
     r = dict(chutes=0, detectees=0, datees=0, sans_fenetre=0, fausses=0, tardives=0, videos_sans_chute=0, videos_fausse_alarme=0, exclues=0, heures=0.0)
     erreurs, delais, ratees = [], [], []
     for v in vs:
         if chute_non_datee(v, chutes): r['exclues'] += 1; continue
-        i = np.where(group == v)[0]; i = i[np.argsort(t[i])]; al = alarmes(t[i], P[i, 0], seuil)
+        i = np.where(group == v)[0]; i = i[np.argsort(t[i])]; al = alarmes(t[i], P[i, 0], seuil) if decisions is None else [
+            (e['debut_s'], e['debut_s'], e['debut_s'], e['confiance'], e['t_alerte_s']) for e in decisions.get(v, []) if e['statut'] == 'confirme']
         if len(i): r['heures'] += (t[i[-1]] - t[i[0]] + WIN_S) / 3600
         if v not in chutes:
             r['videos_sans_chute'] += 1; r['fausses'] += len(al); r['videos_fausse_alarme'] += bool(al); continue
@@ -60,6 +62,7 @@ def evaluer(P, y, group, t, chutes, seuil, videos=None):
         r['tardives'] += sum(a[0] > f + TOL_S for a in al); r['fausses'] += sum(a[1] < d - TOL_S for a in al)
         if not bonnes: ratees.append(v); continue
         r['detectees'] += 1; e = min((a[2] - d for a in bonnes), key=abs); erreurs.append(abs(e)); r['datees'] += abs(e) <= TOL_S
+        if decisions is not None: delais.append(max(0.0, bonnes[0][4] - f)); continue
         # la prédiction existe à la fin de la fenêtre, soit 1,5 s après son centre
         i0 = i[(P[i, 0] >= seuil) & (t[i] >= d - TOL_S) & (t[i] <= f + TOL_S)]
         delais.append(max(0.0, float(t[i0[0]] if len(i0) else bonnes[0][0]) + WIN_S / 2 - f))

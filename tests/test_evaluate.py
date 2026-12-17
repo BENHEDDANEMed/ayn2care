@@ -37,6 +37,12 @@ def test_chute_non_datee_exclue():
 def test_trou_separe_deux_alarmes():
     assert len(alarmes(np.array([1., 1.5, 4., 4.5]), np.full(4, .9), .5)) == 2 and alarmes(np.array([]), np.array([]), .5) == []
 
+def test_decisions_remplacent_le_seuil():
+    e = lambda d, a, s: dict(debut_s=d, t_alerte_s=a, confiance=.9, statut=s); P = np.full((len(T), 6), .9); g = np.array([CHUTE] * len(T))
+    f = lambda ev: evaluer(P, np.full(len(T), 5), g, T, {CHUTE: (5., 6.)}, .5, decisions={CHUTE: ev})
+    r = f([e(1., 3., 'annule'), e(5.2, 8., 'confirme')]); assert (r['detectees'], r['datees'], r['fausses']) == (1, 1, 0) and np.isclose(r['delai_s'], 2)
+    assert f([e(5.2, 8., 'annule')])['detectees'] == 0 and f([e(1., 3., 'confirme')])['fausses'] == 1
+
 def test_confusion():
     m = confusion([0, 0, 2], [0, 2, 2]); assert m[0, 0] == 1 and m[0, 2] == 1 and m[2, 2] == 1 and m.sum() == 3
 

@@ -73,7 +73,7 @@ Deux instants à ne pas confondre :
 | `PoseTracker`, `extract_video(path, tracker)` | A | `src/preprocess/pose.py` | fait |
 | `make_windows(sk, fps)` | A | `src/preprocess/windows.py` | fait |
 | `FallDetector.predict_proba(X)` | A | `src/model/detector.py` | fait |
-| `decider(probas, t_centre, t_dispo, sk, fps, size)` -> événements | B | `src/decision/` | à faire (B2) |
+| `decider(probas, t_centre, t_dispo, sk, fps, size)` -> événements | B | `src/decision/decider.py` | fait, réglages à ajuster sur les données réelles |
 | `analyser(video)` -> événements et courbe P(chute) | B | `src/pipeline.py` | à faire |
 
 Un événement contient `debut_s`, `fin_s`, `t_alerte_s`, `confiance`, `statut` (`confirme` ou `annule`) et `raison`.
