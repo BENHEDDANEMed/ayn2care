@@ -4,7 +4,7 @@ Basée sur les 12 étapes du cahier des charges et les 2 volets du sujet 16
 (V1 = pipeline de détection justifié ; V2 = analyse des faux positifs / faux négatifs).
 
 **Membre A — Données & Modèle** (étapes 3-6) · **Membre B — Évaluation & Application** (étapes 7-12)
-Qui est A et qui est B : à décider entre Zineb et Mohamed.
+**Attribution : Membre A = Mohamed Benheddane · Membre B = Zineb Baqloul.**
 
 ## Contrat d'interface (à figer en premier, 1 h ensemble)
 - Formats, constantes et fonctions partagées : voir [CONTRAT.md](CONTRAT.md), seule référence.

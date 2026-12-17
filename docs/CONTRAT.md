@@ -1,111 +1,98 @@
 # Contrat d'interface A <-> B
 
-Version 1.0 (proposition, à valider par Zineb et Mohamed). Ce fichier est la seule référence :
+Version 2, alignée sur le code de `feat/a-entrainement-inference` (modèle A7). Seule référence :
 toute modification passe par une pull request relue par l'autre membre.
 
 ## 1. Chaîne complète
 
 ```text
-vidéo -> squelettes bruts (clip.npz) -> fenêtres X -> model.onnx -> probabilités -> décision -> API
-         |                                                                          ^
-         +------------- squelettes bruts, pour juger l'issue (Q2) ------------------+
+vidéo -> extract_video -> squelette brut -> make_windows -> X -> FallDetector -> probas -> decider -> API
+                               |                                                             ^
+                               +---------- squelette brut, pour juger l'issue (Q2) ----------+
 ```
 
-Le code de prétraitement est dans `src/preprocess/`. L'entraînement **et** l'application importent
-ce même code : aucune copie dans un notebook ou dans l'API.
+L'application importe `src/preprocess/` et `src/model/` sans recopier leur code.
 
-## 2. Constantes
+## 2. Constantes (définies dans `src/preprocess/windows.py`)
 
 | Nom | Valeur | Remarque |
 |---|---|---|
-| `FPS` | 15 | Toutes les vidéos sont rééchantillonnées d'après leurs horodatages |
-| `T` | 45 images | Fenêtre de 3 s |
-| `PAS` | 5 images | Une prédiction toutes les 0,33 s |
-| `CONF_MIN` | 0,3 | En dessous, le point est considéré comme manquant |
-| `TROU_MAX` | 7 images | Trou interpolé au maximum (environ 0,5 s) |
+| `WIN_S` | 3 s | Durée d'une fenêtre |
+| `T_OUT` | 32 images | Chaque fenêtre est rééchantillonnée à 32 images |
+| `STRIDE_S` | 0,5 s | Une prédiction toutes les 0,5 s environ |
+| `MIN_CONF` | 0,3 | En dessous, le point est considéré comme manquant |
+| `MAX_GAP_S` | 1 s | Trou interpolé au maximum |
+| `MIN_PRESENT` | 0,5 | Part minimale d'images avec au moins 8 points valides |
+
+Cadence visée : 15 images/s. On garde une image sur `round(fps / 15)`, donc la cadence effective est
+12,5 pour Le2i (25 images/s) et 15 pour UR Fall. **Toujours utiliser le `fps` renvoyé, jamais 15 en dur.**
 
 ## 3. Classes (ordre fixe)
 
-| Indice | Classe |
-|---|---|
-| 0 | `chute` |
-| 1 | `au_sol_apres_chute` |
-| 2 | `s_asseoir` |
-| 3 | `se_pencher_ramasser` |
-| 4 | `s_allonger_volontaire` |
-| 5 | `autre` |
+0 `chute` · 1 `au_sol_apres_chute` · 2 `s_asseoir` · 3 `se_pencher_ramasser` · 4 `s_allonger_volontaire` · 5 `autre`
 
-## 4. Fichier de squelettes
+## 4. Squelette brut
 
-`data/processed/<dataset>/<sujet>_<clip>_<camera>.npz` : un fichier par personne suivie et par caméra.
-N = nombre d'images du clip à 15 images/s.
+Sortie de `extract_video` et contenu des fichiers `<id>.npz`.
 
-| Clé | Forme, type | Contenu |
+| Clé | Forme | Contenu |
 |---|---|---|
-| `kp_raw` | `(N, 17, 3)` float32 | x, y en **pixels** et confiance ; ordre COCO ; y augmente vers le bas |
-| `t` | `(N,)` float32 | Temps en secondes depuis le début de la vidéo |
-| `y` | `(N,)` int64 | Classe de **chaque image** (indices du §3) |
-| `taille_image` | `(2,)` int64 | Largeur, hauteur |
-| `t_debut_chute`, `t_fin_chute` | float32 | En secondes, `NaN` s'il n'y a pas de chute |
-| `dataset`, `sujet`, `clip`, `camera` | texte | Servent au découpage par sujet |
+| `sk` | `(N, 17, 3)` | x, y en **pixels** et confiance, ordre COCO, y vers le bas ; `NaN` si la personne est absente |
+| `idx` | `(N,)` | Indice de chaque image dans la vidéo d'origine |
+| `fps` | nombre | Cadence effective du squelette |
+| `size` | `(largeur, hauteur)` | Taille de l'image |
 
-Les points manquants non interpolés valent `(0, 0, 0)`. Les fenêtres ne sont pas stockées ici :
-elles sont recalculées par la fonction commune.
+Temps en secondes de l'image i : `i / fps`.
 
 ## 5. Entrée du modèle
 
-`X` : `(B, 45, 17, 3)` float32, B = nombre de fenêtres.
+`X` : `(B, 32, 17, 3)` float32, produit uniquement par `make_windows(sk, fps)`, qui renvoie `(debut, X, centre)`.
 
-- **Origine** : milieu des hanches (points 11 et 12) sur la **première image valide de la fenêtre**,
-  puis fixe sur toute la fenêtre. Ne pas recentrer chaque image : le bassin resterait à zéro et la
-  descente disparaîtrait des données.
-- **Échelle** : longueur médiane du torse (milieu des épaules, points 5 et 6, au milieu des hanches)
-  sur la fenêtre. La médiane limite l'effet d'un torse raccourci par la perspective.
-- **Confiance** : inchangée. Un point manquant reste à `(0, 0, 0)` après normalisation.
-- **Fenêtre rejetée** si aucune image ne contient à la fois les hanches et les épaules.
-- Les variables physiques (vitesse du bassin, angle du tronc) se calculent à partir de `X`,
-  à l'intérieur du modèle. Elles ne changent pas le format d'entrée.
+- Origine : milieu des hanches sur la première image valide de la fenêtre, fixe sur toute la fenêtre.
+- Échelle : longueur médiane du tronc sur la fenêtre.
+- Point absent : x = y = 0 et confiance 0.
+- La vitesse des points est calculée à l'intérieur du modèle.
 
-**Label d'une fenêtre (entraînement)** : `chute` si la fenêtre contient au moins 8 images de chute,
-ou toute la chute si elle est plus courte ; sinon la classe majoritaire. La simple majorité ne convient
-pas : une chute de 1 s n'occupe qu'un tiers d'une fenêtre de 3 s.
+Label d'entraînement : `chute` si la fenêtre contient au moins la moitié de la chute ; sinon
+`au_sol_apres_chute` si la chute est finie, sinon `autre`. Vidéos sans chute : une étiquette par vidéo.
 
 ## 6. Sortie du modèle
 
-`models/model.onnx` (non versionné, partagé hors git avec son SHA-256).
+`models/model.onnx`, non versionné, partagé hors git avec son SHA-256.
+Entrée `skeleton`, sortie `logits` `(B, 6)`. `FallDetector.predict_proba(X)` applique déjà le softmax.
 
-| | Nom | Forme, type |
-|---|---|---|
-| Entrée | `X` | `(B, 45, 17, 3)` float32 |
-| Sortie | `probas` | `(B, 6)` float32, softmax déjà appliqué, somme = 1 |
+Deux instants à ne pas confondre :
 
-Chaque prédiction est datée au **centre** de sa fenêtre. La suite des `probas[:, 0]` forme la courbe P(chute).
+- `t_centre = centre / fps` : sert à dater la chute ;
+- `t_dispo = debut / fps + 3 s` : moment où la prédiction existe vraiment, sert à mesurer le délai d'alerte.
 
 ## 7. Fonctions partagées
 
-| Fonction | Entrée -> sortie | Fichier |
-|---|---|---|
-| `extraire_squelettes(video)` | vidéo -> liste de clips (§4, sans `y`) | `src/preprocess/` |
-| `fenetrer(kp_raw, t)` | squelettes -> `X`, `t_centre` | `src/preprocess/` |
-| `predire(X)` | fenêtres -> `probas` | `src/model/` |
-| `decider(probas, t_centre, kp_raw, t, taille_image)` | -> liste d'événements | `src/decision/` |
-| `analyser(video)` | enchaîne les quatre fonctions ; appelée par l'API | `src/pipeline.py` |
+| Fonction | Responsable | Fichier | État |
+|---|---|---|---|
+| `PoseTracker`, `extract_video(path, tracker)` | A | `src/preprocess/pose.py` | fait |
+| `make_windows(sk, fps)` | A | `src/preprocess/windows.py` | fait |
+| `FallDetector.predict_proba(X)` | A | `src/model/detector.py` | fait |
+| `decider(probas, t_centre, t_dispo, sk, fps, size)` -> événements | B | `src/decision/` | à faire (B2) |
+| `analyser(video)` -> événements et courbe P(chute) | B | `src/pipeline.py` | à faire |
 
-Le modèle factice respecte la signature de `predire` : B peut travailler sans attendre A.
+Un événement contient `debut_s`, `fin_s`, `t_alerte_s`, `confiance`, `statut` (`confirme` ou `annule`) et `raison`.
+`AlertGate` reste le filtre minimal de référence, à comparer avec `decider`.
 
-Un événement contient `debut_s`, `fin_s`, `classe`, `confiance`, `statut` (`confirme` ou `annule`) et `raison`.
+## 8. Règles de mesure
 
-## 8. Vérifications avant livraison
+- Scores pris sur les prédictions hors-pli, jamais sur le modèle final : il a vu toutes les vidéos.
+- Rappel calculé sur **toutes les chutes datées (118)**. Une chute sans fenêtre `chute` compte comme ratée.
+  Les scripts actuels comptent 110 vidéos : à confirmer ensemble. Les 8 chutes d'UR Fall non datées sont signalées à part.
+- Seuil et règles de `decider` choisis sur les autres scènes que celle évaluée.
+- Fausses alarmes : donner le taux par heure **et** le nombre de vidéos touchées (0,55 h de vidéo au total).
 
-- Aucun sujet présent dans deux jeux (entraînement, validation, test).
-- Seuil réglé sur la validation, jamais sur le test. Le2i n'est jamais vu à l'entraînement.
-- Écart maximal entre les sorties PyTorch et ONNX : 1e-4 sur un lot fixe.
-- Mêmes `X` dans le notebook et dans l'application pour un même clip.
+## 9. À livrer par A pour débloquer B
 
-## 9. À décider ensemble
-
-| Point | Proposition |
+| Fichier | Sert à |
 |---|---|
-| Responsable de `src/pipeline.py` | B assemble ; A fournit `extraire_squelettes`, `fenetrer` et `predire` |
-| Premier `model.onnx` | A livre tôt un GRU simple, même peu précis, pour tester l'intégration |
-| `T` = 45 et `PAS` = 5 | À confirmer après l'analyse des durées de chute (A3) |
+| `models/model.onnx` et son SHA-256 | Chaîne complète, API |
+| `data/processed/skeletons/*.npz` | B2, B3 |
+| `events.csv` et `windows.npz` | B1 |
+| `oof_seeds_nano_vit.npz` | B1, B2, B3 |
+| `requirements.txt`, notebooks avec leurs sorties | Reproductibilité |
