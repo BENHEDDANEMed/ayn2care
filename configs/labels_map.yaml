@@ -18,7 +18,7 @@ ur_fall:  # 30 séquences fall-XX, 40 séquences adl-XX (caméra 0, RGB)
 up_fall:  # à compléter quand le dataset est localisé
   note: "11 activités avec noms officiels : 5 chutes -> chute ; marche/debout/saut -> autre ; ramasser -> se_pencher_ramasser ; assis -> s_asseoir ; allongé -> s_allonger_volontaire"
 
-split:
-  regle: "découpage par sujet, jamais par fenêtre"
-  train_val: [up_fall, ur_fall]   # ur_fall : pas d'identifiant de sujet publié -> découper par séquence et le dire dans le rapport
-  test_inter_dataset: [le2i]      # jamais vu à l'entraînement
+split:   # validé le 16/12/2026 (UP-Fall indisponible)
+  regle: "découpage par vidéo (group), jamais par fenêtre"
+  train_val: "UR Fall + Le2i hors scène de test ; validation = 20 % des vidéos"
+  test: "Le2i, scène Home_02 (jamais vue) : test inter-scène, pas inter-dataset"
