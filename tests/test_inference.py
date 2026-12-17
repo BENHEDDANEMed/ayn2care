@@ -23,6 +23,18 @@ def test_model_output():
 def test_alert_gate():
     g = AlertGate(thr=.5, cooldown_s=10); assert g.update(0, .9) and not g.update(5, .95) and g.update(11, .9) and not g.update(30, .1)
 
+def test_main_person_and_buffer():
+    from src.preprocess.pose import main_person_skeleton, SkeletonBuffer
+    a, b = np.ones((17, 3), np.float32), 2 * np.ones((17, 3), np.float32)
+    sk = main_person_skeleton([{1: a, 2: b}, {2: b}, {}, {2: b, 1: a}])          # la personne 2 est présente 3 fois, la 1 deux fois
+    assert sk.shape == (4, 17, 3) and np.isnan(sk[2]).all() and (sk[[0, 1, 3]] == 2).all()
+    assert main_person_skeleton([{}, {}]).shape == (2, 17, 3) and np.isnan(main_person_skeleton([{}])).all()
+    buf = SkeletonBuffer(3.0, 15.0)
+    for _ in range(44): buf.push({1: a})
+    assert not buf.full(); buf.push({1: a}); assert buf.full() and buf.skeleton().shape == (45, 17, 3)
+    buf.push({}); assert len(buf.buf) == 45 and np.isnan(buf.skeleton()[-1]).all()
+    assert len(list(make_windows(buf.skeleton() * 0 + np.nan_to_num(buf.skeleton()) + 1, 15.0))) <= 1                # une fenêtre complète = au plus une fenêtre
+
 if __name__ == '__main__':
     for n, f in list(globals().items()):
         if n.startswith('test_'): f(); print('OK', n)

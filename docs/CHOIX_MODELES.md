@@ -24,3 +24,18 @@
 - **Pose plus grosse** : meilleure couverture des squelettes (0,87 contre 0,78) mais pas de gain de détection, plus de fausses alarmes : non retenue.
 - **Vitesse des points** : gain net d'AUC pour les deux architectures ; le GRU gagne ≈ 6 points de rappel à fausses alarmes comparables. Retenu.
 - Le choix de l'architecture a été fait sur cette même validation croisée (optimisme possible). Seules 2 graines sur 3 dépassent 95 % de rappel pour le GRU + vitesse.
+
+## Pose locale sur CPU : vitesse et fidélité (A4/A7)
+Mesure sur une seule vidéo Le2i (`Coffee_room_01/video (1).avi`, 320×240, 25 img/s, chute des images 48 à 80), CPU 12 cœurs, modèle nano `yolo26n-pose`, ByteTrack, 15 img/s cibles (une image sur deux). Script : `scripts/bench_pose.py`. Une seule exécution : les temps varient avec la charge de la machine.
+
+| Taille d'image | Temps par image | Images/s | Couverture (réf. Kaggle 92 %) | Écart médian aux points de Kaggle | P(chute) max |
+|---|---|---|---|---|---|
+| **640 (réglage d'entraînement)** | 125 ms | 8,0 | 92 % | 0,0 px | 1,00 |
+| 480 | 76 ms | 13,2 | 86 % | 2,0 px | 1,00 |
+| 320 | 42 ms | 23,7 | 51 % | 6,9 px | 0,87 (3 fenêtres) |
+
+- À 640, le code local reproduit exactement le squelette de Kaggle ; le calcul prend environ 1,6 fois la durée de la vidéo.
+- La cible ≥ 15 images/s n'est atteinte qu'à 320, où la couverture s'effondre : non retenu.
+- Export ONNX du modèle de pose : pas de gain (135 ms à 640) et couverture dégradée à 480 (56 %) : non retenu.
+- Piste : 480 est le meilleur compromis mesuré, à confirmer sur plus de vidéos (le modèle a été entraîné avec des squelettes à 640). Atteindre 15 img/s avec la fidélité de 640 demande un GPU ou un CPU plus rapide.
+- Mesure sur le modèle de chute seul : environ 14 ms par fenêtre.
