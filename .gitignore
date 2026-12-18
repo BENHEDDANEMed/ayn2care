@@ -11,3 +11,4 @@ __pycache__/
 .venv/
 !.gitkeep
 *.pt
+data/api/

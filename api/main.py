@@ -1,0 +1,258 @@
+"""B5 : API AYN² Care (FastAPI, REST + WebSocket), routes de la conception §7.4.
+
+Lancer : uvicorn api.main:app --port 8000      puis ouvrir http://localhost:8000/docs
+
+| Méthode | Route                          | Rôle |
+|---------|--------------------------------|------|
+| POST    | /v1/analyses                   | Envoyer une vidéo (ou un squelette .npz) -> analysis_id |
+| GET     | /v1/analyses                   | Liste des analyses |
+| GET     | /v1/analyses/{id}              | État et verdict |
+| GET     | /v1/analyses/{id}/timeline     | Courbe P(classe) par fenêtre, événements |
+| GET     | /v1/events?verdict=&statut=    | Événements (atlas des erreurs : verdict=fausse_alarme) |
+| POST    | /v1/events/{id}/ack            | « J'y vais » : arrête l'escalade |
+| POST    | /v1/events/{id}/feedback       | Vraie chute / fausse alarme / autre |
+| GET     | /v1/settings                   | Réglages en vigueur |
+| PUT     | /v1/settings/alarm-budget      | Budget de fausses alarmes -> seuil |
+| WS      | /v1/ws/alerts                  | Flux : alerte, escalade, accusé |
+| GET     | /health, /v1/model             | Santé ; version et empreinte du modèle |
+
+Hors périmètre ici (B8, sécurité) : authentification et rôles. La vidéo envoyée est effacée dès que le squelette
+est extrait (EF5) : on ne garde que le squelette `.npz`.
+"""
+import asyncio
+import json
+import os
+import pathlib
+import time
+import uuid
+from contextlib import asynccontextmanager
+from dataclasses import replace
+from typing import Literal, Optional
+
+import numpy as np
+from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from api.store import Store
+from src.decision.decider import Reglages
+from src.pipeline import CLASSES, analyser, analyser_squelette, charger_detecteur
+
+RACINE = pathlib.Path(__file__).resolve().parents[1]
+VIDEOS = {'.mp4', '.avi', '.mov', '.mkv'}
+TAILLE_MAX = 300 * 1024 * 1024          # 300 Mo par envoi
+DELAI_ESCALADE_S = 60.0                 # EF4 : sans accusé en 60 s, l'alerte est escaladée
+TABLE_BUDGET = RACINE / 'models' / 'budget_seuils.json'
+
+
+class Accuse(BaseModel):
+    par: str = Field('soignant', max_length=80)
+
+
+class Qualification(BaseModel):
+    verdict: Literal['vraie_chute', 'fausse_alarme', 'autre']
+    commentaire: Optional[str] = Field(None, max_length=500)
+
+
+class Budget(BaseModel):
+    fausses_alarmes_par_jour: float = Field(gt=0, le=100, description='Par caméra et par jour')
+
+
+def seuil_pour_budget(budget_jour, table):
+    """Table [{seuil, fa_par_heure, rappel}] (mesurée hors-pli) -> la ligne au meilleur rappel qui tient le budget.
+    Si aucune ne le tient : la ligne au moins de fausses alarmes, signalée comme hors budget."""
+    ok = [l for l in table if l['fa_par_heure'] * 24 <= budget_jour]
+    if ok:
+        return max(ok, key=lambda l: (l['rappel'], l['seuil'])), True
+    return min(table, key=lambda l: (l['fa_par_heure'], -l['seuil'])), False
+
+
+def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, table_budget=TABLE_BUDGET, boucle=True):
+    """`horloge`, `detecteur` et `boucle` se remplacent dans les tests (horloge simulée pour l'escalade)."""
+    dossier = pathlib.Path(dossier or os.environ.get('AYN2_DATA', RACINE / 'data' / 'api'))
+    (dossier / 'squelettes').mkdir(parents=True, exist_ok=True)
+    (dossier / 'tmp').mkdir(exist_ok=True)
+    store = Store(dossier / 'ayn2care.db')
+    det = detecteur or charger_detecteur()
+    table_budget = pathlib.Path(table_budget)
+
+    def verifier_escalades():
+        return store.escalader(DELAI_ESCALADE_S, horloge())
+
+    @asynccontextmanager
+    async def vie(app):
+        async def surveiller():
+            while True:
+                verifier_escalades()
+                await asyncio.sleep(1)
+        tache = asyncio.create_task(surveiller()) if boucle else None
+        yield
+        if tache:
+            tache.cancel()
+
+    app = FastAPI(title='AYN² Care API', version='0.1.0', lifespan=vie,
+                  description='Détection de chute sur squelettes. Moteur de démonstration tant que models/model.onnx est absent.')
+    app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:8501', 'http://127.0.0.1:8501'],
+                       allow_methods=['*'], allow_headers=['*'])
+    app.state.store, app.state.verifier_escalades = store, verifier_escalades
+
+    def reglages():
+        return replace(Reglages(), seuil=float(store.reglage('seuil', Reglages().seuil)))
+
+    def etat_alerte(e):
+        if e['alerte_le'] is None:
+            return None
+        if e['ack_le'] is not None:
+            return 'acquittee'
+        return 'escaladee' if e['escalade_le'] is not None else 'en_attente'
+
+    def vue(e):
+        """Événement tel que l'interface le reçoit."""
+        return dict(id=e['id'], analyse_id=e['analyse_id'], statut=e['statut'], raison=e['raison'],
+                    debut_s=e['debut_s'], fin_s=e['fin_s'], t_alerte_s=e['t_alerte_s'], confiance=e['confiance'],
+                    alerte=etat_alerte(e), alerte_le=e['alerte_le'], ack_le=e['ack_le'], ack_par=e['ack_par'],
+                    escalade_le=e['escalade_le'], verdict_soignant=e['verdict_soignant'], commentaire=e['commentaire'])
+
+    def trouver(id_):
+        a = store.analyse(id_)
+        if a is None:
+            raise HTTPException(404, 'analyse inconnue')
+        return a
+
+    def lancer(id_, chemin, est_video):
+        """Tourne après la réponse (BackgroundTasks). La vidéo est effacée quoi qu'il arrive."""
+        try:
+            if est_video:
+                res, brut = analyser(chemin, tracker, det, reglages())
+                np.savez_compressed(dossier / 'squelettes' / f'{id_}.npz', sk=brut['sk'], idx=brut['idx'],
+                                    fps=brut['fps'], size=brut['size'])
+            else:
+                with np.load(chemin, allow_pickle=False) as z:
+                    sk, fps = z['sk'], float(z['fps'])
+                    size = tuple(int(v) for v in z['size']) if 'size' in z.files else None
+                if sk.ndim != 3 or sk.shape[1:] != (17, 3) or not fps > 0:
+                    raise ValueError(f'squelette attendu (N, 17, 3) avec fps > 0, reçu {sk.shape} à {fps} img/s')
+                res = analyser_squelette(sk, fps, size, det, reglages())
+                os.replace(chemin, dossier / 'squelettes' / f'{id_}.npz')
+            store.terminer(id_, res, horloge())
+        except ModuleNotFoundError as ex:
+            store.echec(id_, f'module manquant pour lire une vidéo : {ex.name} (installer ultralytics et imageio)')
+        except Exception as ex:                                  # l'erreur est rendue au client au lieu d'être perdue
+            store.echec(id_, f'{type(ex).__name__} : {ex}')
+        finally:
+            if est_video:
+                pathlib.Path(chemin).unlink(missing_ok=True)
+
+    @app.get('/health')
+    def sante():
+        return dict(etat='ok', modele=det.version, demo=det.version == 'demo')
+
+    @app.get('/v1/model')
+    def modele():
+        return dict(version=det.version, sha256=det.sha256, demo=det.version == 'demo', classes=CLASSES,
+                    seuil=reglages().seuil, entree='skeleton (B, 32, 17, 3)', sortie='logits (B, 6) -> softmax')
+
+    @app.post('/v1/analyses', status_code=202)
+    async def envoyer(taches: BackgroundTasks, fichier: UploadFile = File(...)):
+        ext = pathlib.Path(fichier.filename or '').suffix.lower()
+        if ext not in VIDEOS | {'.npz'}:
+            raise HTTPException(415, f'format refusé ({ext or "sans extension"}) : vidéo {sorted(VIDEOS)} ou squelette .npz')
+        id_ = uuid.uuid4().hex[:12]
+        chemin, taille = dossier / 'tmp' / f'{id_}{ext}', 0
+        with open(chemin, 'wb') as f:
+            while bloc := await fichier.read(1 << 20):
+                taille += len(bloc)
+                if taille > TAILLE_MAX:
+                    f.close()
+                    chemin.unlink()
+                    raise HTTPException(413, 'fichier trop gros (300 Mo au plus)')
+                f.write(bloc)
+        store.nouvelle_analyse(id_, ext.lstrip('.'), horloge())
+        taches.add_task(lancer, id_, chemin, ext in VIDEOS)
+        return dict(analysis_id=id_, etat='en_cours')
+
+    @app.get('/v1/analyses')
+    def lister():
+        return store.analyses()
+
+    @app.get('/v1/analyses/{id_}')
+    def etat(id_: str):
+        a = trouver(id_)
+        r = a['resultat'] or {}
+        return dict(analysis_id=id_, etat=a['etat'], erreur=a['erreur'], source=a['source'],
+                    duree_s=r.get('duree_s'), couverture_squelette=r.get('couverture_squelette'),
+                    **(r.get('resume') or {}), modele=r.get('modele'))
+
+    @app.get('/v1/analyses/{id_}/timeline')
+    def chronologie(id_: str):
+        a = trouver(id_)
+        if a['etat'] != 'termine':
+            raise HTTPException(409, f"analyse {a['etat']}" + (f" : {a['erreur']}" if a['erreur'] else ''))
+        r = a['resultat']
+        return dict(analysis_id=id_, duree_s=r['duree_s'], fps=r['fps'], classes=CLASSES, seuil=reglages().seuil,
+                    courbe=r['courbe'], evenements=[vue(e) for e in store.evenements(analyse_id=id_)])
+
+    @app.get('/v1/events')
+    def evenements(verdict: Optional[Literal['vraie_chute', 'fausse_alarme', 'autre']] = None,
+                   statut: Optional[Literal['confirme', 'annule']] = None,
+                   alerte: Optional[Literal['en_attente', 'escaladee', 'acquittee']] = None):
+        ev = [vue(e) for e in store.evenements(statut=statut, verdict=verdict)]
+        return [e for e in ev if alerte is None or e['alerte'] == alerte]
+
+    def evenement(id_):
+        e = store.evenement(id_)
+        if e is None:
+            raise HTTPException(404, 'événement inconnu')
+        return e
+
+    @app.post('/v1/events/{id_}/ack')
+    def accuser(id_: int, corps: Accuse = Accuse()):
+        if evenement(id_)['alerte_le'] is None:
+            raise HTTPException(409, "cet événement n'a pas donné d'alerte (annulé par le second regard)")
+        store.accuser(id_, corps.par, horloge())
+        return vue(store.evenement(id_))
+
+    @app.post('/v1/events/{id_}/feedback')
+    def qualifier(id_: int, corps: Qualification):
+        evenement(id_)
+        store.qualifier(id_, corps.verdict, corps.commentaire)
+        return vue(store.evenement(id_))
+
+    @app.get('/v1/settings')
+    def lire_reglages():
+        return dict(seuil=reglages().seuil, fausses_alarmes_par_jour=store.reglage('budget'),
+                    source_seuil=store.reglage('source_seuil', 'défaut (0,5)'), delai_escalade_s=DELAI_ESCALADE_S)
+
+    @app.put('/v1/settings/alarm-budget')
+    def regler_budget(corps: Budget):
+        store.regler('budget', corps.fausses_alarmes_par_jour)
+        if not table_budget.exists():
+            store.regler('source_seuil', 'défaut (0,5) : table budget -> seuil absente, à produire avec B1 sur les données réelles')
+        else:
+            ligne, tenu = seuil_pour_budget(corps.fausses_alarmes_par_jour, json.loads(table_budget.read_text('utf-8')))
+            store.regler('seuil', ligne['seuil'])
+            store.regler('source_seuil', f"{table_budget.name} : rappel {ligne['rappel']:.0%}, "
+                                         f"{ligne['fa_par_heure'] * 24:.1f} fausses alarmes/jour"
+                                         + ('' if tenu else ' (budget impossible à tenir : seuil le plus strict)'))
+        return lire_reglages()
+
+    @app.websocket('/v1/ws/alerts')
+    async def flux(ws: WebSocket):
+        """À la connexion : les alertes encore ouvertes. Ensuite : chaque alerte, escalade ou accusé, dès qu'il arrive."""
+        await ws.accept()
+        dernier = store.derniere_notification()
+        ouvertes = [vue(e) for e in store.evenements(statut='confirme') if etat_alerte(e) in ('en_attente', 'escaladee')]
+        await ws.send_json(dict(type='bonjour', alertes_ouvertes=ouvertes))
+        try:
+            while True:
+                for n in store.notifications(dernier):
+                    dernier = n['id']
+                    await ws.send_json(dict(type=n['type'], evenement=vue(store.evenement(n['evenement_id']))))
+                await asyncio.sleep(0.5)
+        except WebSocketDisconnect:
+            pass
+
+    return app
+
+
+app = create_app()

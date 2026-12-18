@@ -1,0 +1,7 @@
+# API B5 (versions testées le 18/12/2026). Pour analyser des vidéos, ajouter aussi : ultralytics, lap, imageio
+fastapi==0.168.3
+uvicorn[standard]==0.58.0
+python-multipart==0.0.36
+numpy==2.5.5
+onnxruntime==1.32.0
+httpx==0.29.0

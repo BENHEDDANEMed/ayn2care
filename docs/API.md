@@ -1,0 +1,45 @@
+# API AYN² Care (B5)
+
+FastAPI, REST + WebSocket, routes de la conception §7.4. Code : `api/main.py` (routes), `api/store.py` (SQLite),
+`src/pipeline.py` (chaîne complète). Tests : `python tests/test_api.py` (10 tests, horloge simulée).
+
+## Lancer
+
+```powershell
+python -m venv .venv; .venv\Scripts\pip install -r api/requirements.txt
+.venv\Scripts\python -m uvicorn api.main:app --port 8000
+```
+
+Documentation interactive : http://localhost:8000/docs. Données : `data/api/` (variable `AYN2_DATA`), non versionné.
+
+## Moteur de démonstration
+
+Sans `models/model.onnx`, l'API utilise `DetecteurDemo` : une règle simple (vitesse de descente du bassin), **sans
+apprentissage**. Elle sert à construire l'interface. `/health` et chaque résultat l'indiquent (`"demo": true`,
+`modele.version = "demo"`). Dès que le fichier est copié dans `models/`, le vrai modèle est chargé au démarrage et
+son SHA-256 est renvoyé par `/v1/model`.
+
+## Routes
+
+| Méthode | Route | Rôle |
+|---|---|---|
+| POST | `/v1/analyses` (champ `fichier`) | Vidéo (`.mp4 .avi .mov .mkv`) ou squelette `.npz` (`sk`, `fps`, `size`) -> `analysis_id` ; 300 Mo au plus |
+| GET | `/v1/analyses`, `/v1/analyses/{id}` | Liste ; état (`en_cours`, `termine`, `erreur`) et verdict |
+| GET | `/v1/analyses/{id}/timeline` | Probabilités des 6 classes par fenêtre (`t` = centre, `t_dispo`), événements |
+| GET | `/v1/events?verdict=&statut=&alerte=` | Événements ; `verdict=fausse_alarme` = atlas des erreurs |
+| POST | `/v1/events/{id}/ack` `{"par": "..."}` | « J'y vais » ; seul le premier accusé compte |
+| POST | `/v1/events/{id}/feedback` `{"verdict": "vraie_chute"\|"fausse_alarme"\|"autre"}` | Qualification |
+| GET, PUT | `/v1/settings`, `/v1/settings/alarm-budget` `{"fausses_alarmes_par_jour": 1}` | Budget -> seuil |
+| WS | `/v1/ws/alerts` | `bonjour` (alertes ouvertes), puis `alerte`, `escalade`, `accuse` |
+| GET | `/health`, `/v1/model` | Santé ; version et empreinte du modèle |
+
+## Choix
+
+- **Une alerte = un événement confirmé par le second regard (B2)**. Les annulés restent visibles (atlas), sans alerte.
+- **Escalade (EF4)** : sans accusé en 60 s, l'alerte passe `escaladee`, une seule fois. Une boucle la vérifie chaque seconde.
+- **Vie privée (EF5)** : la vidéo est effacée dès l'extraction du squelette, même en cas d'erreur ; seul le `.npz` est gardé.
+- **Budget -> seuil** : lu dans `models/budget_seuils.json` (`[{seuil, fa_par_heure, rappel}]`), à produire avec B1
+  sur les prédictions hors-pli. Choisit le meilleur rappel qui tient le budget. Sans ce fichier, le seuil reste 0,5 et
+  `/v1/settings` le dit.
+- **Analyse en tâche de fond** : l'envoi répond tout de suite (202) ; l'interface interroge l'état.
+- **Non fait ici** : authentification et rôles (B8), flux caméra en direct (P2).
