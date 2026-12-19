@@ -1,6 +1,6 @@
 # Résultats de la partie B sur les données réelles
 
-Mesurés le 19/12/2026 sur les prédictions **hors-pli** du GRU + vitesse (`oof_seeds_nano_vit.npz`, 3 graines, moyenne ± écart-type) et les 197 squelettes nano. 118 chutes datées, 69 vidéos sans chute, 0,47 h. Choix encore ouverts : rien n'est adopté.
+Mesurés le 19/12/2026 sur les prédictions **hors-pli** du GRU + vitesse (`oof_seeds_nano_vit.npz`, 3 graines, moyenne ± écart-type) et les 197 squelettes nano. 118 chutes datées, 69 vidéos sans chute, 0,47 h. La règle du second regard est adoptée (§2) ; le seuil reste ouvert.
 
 Contrôle : les fenêtres recalculées tombent exactement aux mêmes instants que les prédictions pour 196 vidéos sur 197 (`fall_17` : 1 fenêtre recalculée, aucune prédite).
 
@@ -16,48 +16,43 @@ Contrôle : les fenêtres recalculées tombent exactement aux mêmes instants qu
 
 Le rapport A annonce environ 95 % et 65/h : il compte 110 vidéos, pas 118 chutes, et d'autres règles d'alarme. Les deux séries ne se comparent pas directement. Six chutes d'UR Fall n'ont aucune fenêtre : aucun réglage du modèle ne peut les retrouver.
 
-## 2. Second regard actuel (B2)
+## 2. Second regard (B2)
 `python scripts/compare_decision.py data/processed/oof_seeds_nano_vit.npz data/processed/events.csv data/processed/skeletons`
 
 | Variante | Rappel | Fausses alarmes/h | Vidéos touchées |
 |---|---|---|---|
 | Premier regard seul, 0,5 | 87,9 % ± 1,4 | 53 ± 5 | 21,0/69 |
-| Second regard, réglages par défaut | 76,0 % ± 0,8 | 31 ± 4 | 13,7/69 |
-| Second regard, réglage imbriqué | 76,3 % ± 0,7 | 36 ± 5 | 15,7/69 |
+| Version 1 (abandonnée) | 76,0 % ± 0,8 | 31 ± 4 | 13,7/69 |
+| **Version 2 (adoptée), réglages par défaut** | **85,0 % ± 1,1** | **32 ± 3** | **13,3/69** |
+| Version 2, réglage imbriqué, rappel visé 90 % | 85,3 % ± 0,4 | 36 ± 2 | 14,7/69 |
+| Version 2, réglage imbriqué, rappel visé 85 % | 84,5 % ± 0,4 | 32 ± 5 | 13,3/69 |
 
-**La version actuelle n'est pas bonne** : monter le seuil à 0,9 donne autant de fausses alarmes (37/h) et un meilleur rappel (83,1 %). Sur la moyenne des graines, elle perd 17 chutes ; 16 sont des alarmes justes **annulées à tort** :
-- « sortie du champ » (5) alors que la pose est perdue pendant la chute ;
-- « assise ou penchée » (5), « relevée » (3), « lit ou canapé » (3) : la descente mesurée dans l'image est trop faible.
+**Pourquoi changer.** La version 1 annulait une alarme sur un simple doute. Sur la moyenne des graines, elle perdait 17 chutes, dont 16 alarmes justes annulées à tort : « sortie du champ » (5) alors que la pose était perdue pendant la chute, « assise ou penchée » (5), « relevée » (3), « lit ou canapé » (3). Monter simplement le seuil à 0,9 faisait mieux.
 
-## 3. Piste : n'annuler que si le tronc est droit
-`python scripts/explorer_annulation.py`. Après 1,5 s, l'alarme est annulée seulement si la personne est visible, tronc à moins de 30° de la verticale.
+**Règle adoptée.** Après 1,5 s, l'alarme est annulée seulement si la personne est visible, tronc à moins de 30° de la verticale. Dans le doute, on alerte. Par rapport au modèle seul : environ 3 points de rappel en moins, 40 % de fausses alarmes en moins. Délai moyen : 1,4 s après la chute.
 
-| Variante | Rappel | Fausses alarmes/h | Vidéos touchées |
-|---|---|---|---|
-| Seuil 0,5 + tronc droit | 84,2 % ± 1,6 | 35 ± 5 | 12,3/69 |
-| Seuil 0,9 + tronc droit | 81,6 % ± 1,4 | 24 ± 4 | 10,0/69 |
-| Réglage imbriqué, rappel visé 85 % : seuil seul | 87,3 % ± 0,7 | 42 ± 3 | 18,3/69 |
-| Réglage imbriqué, rappel visé 85 % : tronc droit | 83,6 % ± 1,6 | 33 ± 8 | 12,0/69 |
+**À dire honnêtement** : la règle a été imaginée après avoir vu ces erreurs sur ces mêmes données. Le réglage imbriqué choisit les valeurs sans voir la scène évaluée, mais pas l'idée elle-même. Il faudrait des vidéos nouvelles pour confirmer. `scripts/explorer_annulation.py` garde la première exploration, sur une copie simplifiée (chiffres un peu différents).
 
-Mieux que le second regard actuel, mais ce n'est pas gratuit : environ 4 points de rappel contre un cinquième de fausses alarmes en moins. Attendre 1,5 s sans rien annuler coûte déjà environ 1 point. Délai médian : environ 1,3 s après la chute.
+## 3. Plusieurs personnes
+L'application analyse maintenant chaque personne suivie (`person_skeletons`, PR #2), puis réunit les événements ; deux alertes à moins de 3 s n'en font qu'une. Vérifié sur des squelettes synthétiques et un clip technique (photos animées) : une personne reste debout, l'autre bascule. Avant : « pas de chute ». Maintenant : chute trouvée.
 
-**Exploratoire** : règle imaginée après avoir vu ces erreurs, et 30° est la plus petite valeur essayée (30, 45, 60).
+**Non mesuré sur les données réelles** : les squelettes reçus ne contiennent que la personne principale. Analyser plus de personnes peut aussi ajouter des fausses alarmes.
 
 ## 4. Fausses alarmes par activité
-Vidéos touchées au seuil 0,5, moyenne des 3 graines ; tronc droit à 45°.
+Vidéos touchées au seuil 0,5, moyenne des 3 graines.
 
-| Activité | Seuil seul | Avec « tronc droit » |
+| Activité | Modèle seul | Avec le second regard, version 2 |
 |---|---|---|
 | Se pencher, UR Fall | 5,0/13 | **0/13** |
-| S'allonger, UR Fall | 10,7/16 | 8,3/16 |
+| S'allonger, UR Fall | 10,7/16 | 9,3/16 |
 | S'allonger, Le2i | 0,7/3 | 0,7/3 |
 | S'asseoir, UR Fall | 1,0/9 | 1,0/9 |
 | S'asseoir, Le2i | 1,7/23 | 1,7/23 |
 | Autre, Le2i | 2,0/5 | 0,7/5 |
 
-S'allonger reste le problème principal : une personne allongée exprès a le tronc horizontal, comme après une chute.
+S'allonger reste le problème principal : une personne allongée exprès a le tronc horizontal, comme après une chute. La règle ne l'annule pas, et c'est assumé : rien dans le squelette ne distingue un lit du sol.
 
 ## 5. Limites
 - 0,47 h de vidéos très courtes : le taux par heure est fragile, le nombre de vidéos touchées est plus fiable. Un budget « par jour » ne peut pas être démontré.
-- `models/budget_seuils.json` n'est pas produit : même le meilleur réglage (24/h) ferait des centaines d'alarmes par jour.
+- `models/budget_seuils.json` n'est pas produit : même avec le second regard (32/h), on aurait des centaines d'alarmes par jour.
 - Pas de jeu de test indépendant ; acteurs, pas de personnes âgées.
