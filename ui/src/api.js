@@ -10,11 +10,16 @@ export class ErreurAPI extends Error {
   }
 }
 
+// Clé d'accès (AYN2_CLE côté API) : gardée pour l'onglet seulement, jamais écrite dans le code ni dans l'image Docker.
+export const definirCle = (cle) => sessionStorage.setItem("cle", cle.trim());
+
 async function appeler(chemin, options = {}, delai = 8000) {
   const controle = new AbortController();
   const minuteur = setTimeout(() => controle.abort(), delai);
   try {
-    const reponse = await fetch(BASE + chemin, { ...options, signal: controle.signal });
+    const cle = sessionStorage.getItem("cle");
+    const entetes = cle ? { ...options.headers, "X-Cle-API": cle } : options.headers;
+    const reponse = await fetch(BASE + chemin, { ...options, headers: entetes, signal: controle.signal });
     const json = await reponse.json().catch(() => null);
     if (!reponse.ok) {
       // Pas de JSON : la réponse vient du relais (Vite, nginx), donc l'API elle-même est arrêtée.

@@ -94,3 +94,21 @@ describe("Écrans", () => {
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("L'API ne répond pas."));
   });
 });
+
+describe("Clé d'accès", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
+  it("demande la clé sur un refus, puis l'envoie dans l'en-tête", async () => {
+    const appels = [];
+    vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
+      appels.push(options.headers?.["X-Cle-API"]);
+      const ok = options.headers?.["X-Cle-API"] === "une-cle-de-test-assez-longue" || url.endsWith("/health");
+      return { ok, status: ok ? 200 : 401, json: async () => (ok ? (url.endsWith("/health") ? {} : []) : { detail: "clé" }) };
+    }));
+    render(<MemoryRouter><App /></MemoryRouter>);
+    const champ = await screen.findByLabelText("Clé d'accès");
+    fireEvent.change(champ, { target: { value: "une-cle-de-test-assez-longue" } });
+    fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    await waitFor(() => expect(screen.queryByLabelText("Clé d'accès")).toBeNull());
+    expect(appels).toContain("une-cle-de-test-assez-longue");
+  });
+});
