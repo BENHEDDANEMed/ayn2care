@@ -53,7 +53,7 @@ Le rapport entre la plus grande et la plus petite classe est de **17**. Le nombr
 - Les activités sont étiquetées **par vidéo**, pas par instant : une vidéo « s'asseoir » contient aussi des moments sans assise.
 
 ## 7. Limites à reporter dans la conclusion
-1. UP-Fall absente : pas de test inter-base, uniquement des scènes différentes de Le2i et d'UR Fall.
+1. UP-Fall absente : un seul test entre bases, dans un sens (entraînement sur Le2i, test sur UR Fall), avec des résultats nettement moins bons (voir `B4_test_inter_scenes.md`).
 2. Données peu nombreuses (33 min, 197 vidéos), classes rares sur 13 à 22 vidéos.
 3. Classes liées à la scène (section 5), donc généralisation hors de ces scènes non démontrée.
 4. Personnes jouant les chutes, pas de personnes âgées, résolution faible (320×240).
