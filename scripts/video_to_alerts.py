@@ -16,4 +16,4 @@ for a, X, c in make_windows(r['sk'], fps):
     p = det.predict_proba(X)[0]; n_win += 1; t_dispo = (a + int(round(WIN_S * fps))) / fps
     print(f'disponible={t_dispo:6.1f}s  P(chute)={p[0]:.2f}  classe={CLASSES[p.argmax()]:22s}{" <-- ALERTE" if gate.update(t_dispo, p[0]) else ""}')
 n = len(r['sk']); print(f'\n{n} images analysées à {fps:.1f} img/s effectives | pose+suivi : {r["ms_pose"]:.0f} ms/image '
-      f'(≈ {1000 / max(r["ms_pose"], 1e-9):.1f} images/s sur ce CPU) | modèle : {1000 * (perf_counter() - t1) / max(n_win, 1):.1f} ms/fenêtre | couverture squelette : {np.isfinite(r["sk"][:, 0, 0]).mean():.0%}')
+      f'(≈ {1000 / max(r["ms_pose"], 1e-9):.1f} images/s sur ce CPU) | fenêtrage + modèle + affichage : {1000 * (perf_counter() - t1) / max(n_win, 1):.1f} ms/fenêtre | couverture squelette : {np.isfinite(r["sk"][:, 0, 0]).mean():.0%}')

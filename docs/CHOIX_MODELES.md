@@ -40,4 +40,4 @@ Mesure sur une seule vidéo Le2i (`Coffee_room_01/video (1).avi`, 320×240, 25 i
 - La cible ≥ 15 images/s n'est atteinte qu'à 320, où la couverture s'effondre : non retenu.
 - Export ONNX du modèle de pose : pas de gain (135 ms à 640) et couverture dégradée à 480 (56 %) : non retenu.
 - Piste : 480 est le meilleur compromis mesuré, à confirmer sur plus de vidéos (le modèle a été entraîné avec des squelettes à 640). Atteindre 15 img/s avec la fidélité de 640 demande un GPU ou un CPU plus rapide.
-- Mesure sur le modèle de chute seul : environ 14 ms par fenêtre.
+- Temps par fenêtre sur CPU : environ 4 ms pour le modèle de chute seul (ONNX Runtime) ; environ 14 ms dans la boucle de `video_to_alerts.py`, qui compte aussi le découpage en fenêtres et l'affichage.

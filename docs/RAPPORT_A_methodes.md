@@ -48,7 +48,7 @@ Entrée : fenêtre `(32, 17, 3)`. Le modèle calcule lui-même les **vitesses** 
 
 - **Vitesse des points :** gain net d'AUC pour les deux architectures. Pour le GRU, le rappel passe d'environ 89 % à environ 95 % à fausses alarmes comparables : c'est la raison du choix.
 - **Pose moyenne :** meilleure couverture des squelettes (0,87 contre 0,78) mais pas de gain de détection et plus de fausses alarmes : non retenue.
-- **Lissage et confirmation « au sol » :** aucun gain (une chute ne couvre que 3 fenêtres en médiane).
+- **Lissage sur k fenêtres et confirmation par la classe prédite** (P(`au_sol_apres_chute`)) : aucun gain (une chute ne couvre que 3 fenêtres en médiane). Ce résultat ne concerne que ce test : une confirmation à partir de la position réelle du squelette (tâche B2) n'est pas encore évaluée.
 - **Modèle final :** GRU + vitesse entraîné sur toutes les scènes (15 % des vidéos en validation), moyenne des probabilités de 3 graines, exporté en ONNX et vérifié contre PyTorch (écart < 0,001). Taille 5,5 Mo, environ 4 ms par fenêtre sur CPU (modèle seul).
 - Seuil de travail provisoire : 0,5 (environ 95 % ± 2 de rappel sur 110 chutes, environ 89 % sur les 118 chutes datées, pour environ 65 fausses alarmes/h). Le seuil définitif est fixé côté application (tâche B2).
 
