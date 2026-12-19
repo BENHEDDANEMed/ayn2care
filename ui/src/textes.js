@@ -9,11 +9,10 @@ export const RAISONS = {
   "au sol, ne se relève pas": ["La personne est au sol et ne s'est pas relevée.", "Au sol"],
   "glissade lente : au sol et immobile": ["La personne a glissé lentement et reste au sol.", "Glissade"],
   "squelette perdu après une descente": ["La personne est descendue, puis n'est plus visible. À vérifier.", "Non visible"],
-  "allongée en hauteur moyenne, premier regard très sûr": ["Descente brusque, la personne est allongée, peut-être sur un meuble. À vérifier.", "Allongée"],
+  "squelette perdu pendant l'alarme": ["Mouvement brusque, puis la personne n'est plus visible. À vérifier.", "Non visible"],
+  "ne se redresse pas, hauteur incertaine": ["Descente brusque, la personne ne se redresse pas. À vérifier.", "Allongée"],
   "la personne s'est relevée": ["La personne s'est relevée. Pas d'alerte.", "Relevée"],
-  "allongée en hauteur (lit ou canapé)": ["La personne s'est allongée sur un lit ou un canapé. Pas d'alerte.", "Au lit"],
   "descente faible (assise ou penchée)": ["La personne s'est assise ou penchée. Pas d'alerte.", "Assise"],
-  "personne sortie du champ": ["La personne est sortie de l'image. Pas d'alerte.", "Sortie"],
   "aucune descente suspecte": ["Aucune descente suspecte n'a été vue.", "Calme"],
 };
 const PREFIXE_ANNULEE = "alerte du modèle annulée : ";

@@ -36,14 +36,20 @@ def test_se_pencher_annule():
 def test_s_asseoir_annule():
     e, = jouer(scene(DEBOUT + [(5.6, .7, 10), (16, .7, 10)]), [(4.5, 6, .8)]); assert e['statut'] == 'annule'
 
-def test_s_allonger_sur_lit_annule():
-    e, = jouer(scene(DEBOUT + [(7, .7, 85), (16, .7, 85)]), [(5, 7, .7)]); assert e['statut'] == 'annule'
+def test_allongee_a_hauteur_de_lit_est_confirmee():
+    """Choix assumé : rien ne distingue un lit du sol, et annuler ici supprimait de vraies chutes (docs/RESULTATS_B.md)."""
+    for p in (.7, .97):
+        e, = jouer(scene(DEBOUT + [(5.7, .7, 85), (16, .7, 85)]), [(4.5, 6.5, p)]); assert e['statut'] == 'confirme' and 'redresse' in e['raison']
 
-def test_chute_depuis_chaise_confirmee_si_premier_regard_sur():
-    s = scene([(0, 0, 0), (5, 0, 0), (5.7, .7, 85), (16, .7, 85)]); assert statuts(jouer(s, [(4.5, 6.5, .97)])) == ['confirme']
+def test_allongee_sans_alarme_du_modele_ne_sonne_pas():
+    assert jouer(scene(DEBOUT + [(7, .7, 85), (16, .7, 85)])) == []
+
+def test_squelette_perdu_sans_descente_visible_reste_confirmee():
+    e, = jouer(scene([(0, 0, 0), (16, 0, 0)], perdu=[(5.2, 16)]), [(4.5, 6, .9)]); assert e['statut'] == 'confirme' and 'pendant l\'alarme' in e['raison']
 
 def test_chute_puis_releve_est_annulee():
-    e, = jouer(scene(DEBOUT + [(5.8, 1.5, 85), (6.8, 1.5, 85), (7.8, 0, 0), (16, 0, 0)]), [(4.5, 6, .9)]); assert e['statut'] == 'annule' and 'relevée' in e['raison']
+    """EF2 : relevée AVANT la fin de la confirmation. Encore à moitié penchée à cet instant, elle déclenche une alerte."""
+    e, = jouer(scene(DEBOUT + [(5.8, 1.5, 85), (6.2, 1.5, 85), (7.2, 0, 0), (16, 0, 0)]), [(4.5, 6, .9)]); assert e['statut'] == 'annule' and 'relevée' in e['raison']
 
 def test_fausse_alarme_ne_masque_pas_la_vraie_chute():
     s = scene([(0, 0, 0), (4, 0, 0), (4.5, .4, 70), (5, .4, 70), (5.5, 0, 0), (10, 0, 0), (10.8, 1.5, 85), (18, 1.5, 85)], 18)

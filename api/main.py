@@ -186,7 +186,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         r = a['resultat'] or {}
         return dict(analysis_id=id_, etat=a['etat'], erreur=a['erreur'], source=a['source'],
                     chambre=a['chambre'], titre=a['titre'],
-                    duree_s=r.get('duree_s'), couverture_squelette=r.get('couverture_squelette'),
+                    duree_s=r.get('duree_s'), couverture_squelette=r.get('couverture_squelette'), n_personnes=r.get('n_personnes'),
                     **(r.get('resume') or {}), modele=r.get('modele'))
 
     @app.get('/v1/analyses/{id_}/timeline')

@@ -18,6 +18,7 @@ from src.preprocess.windows import WIN_S, make_windows
 CLASSES = ['chute', 'au_sol_apres_chute', 's_asseoir', 'se_pencher_ramasser', 's_allonger_volontaire', 'autre']
 MODELE = pathlib.Path(__file__).resolve().parents[1] / 'models' / 'model.onnx'
 LOT = 256                                                   # fenêtres par appel au modèle
+FUSION_S = 3.0                                              # deux alertes plus proches que cela = le même incident (hypothèse)
 
 
 class DetecteurDemo:
@@ -95,10 +96,37 @@ def analyser_squelette(sk, fps, size=None, detecteur=None, reglages=Reglages()):
                 modele=dict(version=detecteur.version, sha256=detecteur.sha256))
 
 
+def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, reglages=Reglages()):
+    """{id: squelette} -> (résultat, squelette à montrer). Chaque personne est analysée seule, puis les événements sont réunis.
+
+    Pourquoi : avec une seule personne analysée, un soignant présent plus longtemps cachait la chute du résident.
+    Courbe et squelette montrés : la personne de l'alerte la plus sûre, sinon la personne principale.
+    Deux alertes à moins de FUSION_S : une seule, la plus sûre. Le suivi peut donner deux identifiants à la même
+    personne pendant une chute, et le soignant ne se déplace qu'une fois."""
+    detecteur = detecteur or charger_detecteur()
+    sur = lambda r: max((e['confiance'] for e in r['evenements'] if e['statut'] == 'confirme'), default=-1.0)
+    res, montre = analyser_squelette(principale, fps, size, detecteur, reglages), principale
+    evenements = [] if personnes else res['evenements']
+    for sk in personnes.values():
+        r = analyser_squelette(sk, fps, size, detecteur, reglages)
+        evenements = evenements + r['evenements']
+        if sur(r) > sur(res):
+            res, montre = r, sk
+    gardes = []
+    for e in sorted(evenements, key=lambda e: (e['statut'] != 'confirme', -e['confiance'])):
+        if not any(g['statut'] == e['statut'] and abs(g['debut_s'] - e['debut_s']) < FUSION_S for g in gardes):
+            gardes.append(e)
+    gardes.sort(key=lambda e: e['t_alerte_s'])
+    for i, e in enumerate(gardes):
+        e['numero'] = i
+    res.update(evenements=gardes, resume=_resume(gardes, res['courbe']), n_personnes=len(personnes))
+    return res, montre
+
+
 def analyser(video, tracker=None, detecteur=None, reglages=Reglages()):
-    """Vidéo -> même résultat que `analyser_squelette`, plus le squelette (pour le garder au lieu de la vidéo)."""
+    """Vidéo -> même résultat que `analyser_squelette`, plus le squelette montré (pour le garder au lieu de la vidéo)."""
     from src.preprocess.pose import PoseTracker, extract_video   # importé ici : ultralytics n'est utile que pour les vidéos
     r = extract_video(str(video), tracker or PoseTracker())
-    res = analyser_squelette(r['sk'], r['fps'], r['size'], detecteur, reglages)
+    res, r['sk'] = analyser_personnes(r['persons'], r['sk'], r['fps'], r['size'], detecteur, reglages)
     res['ms_pose'] = round(r['ms_pose'], 1)
     return res, r

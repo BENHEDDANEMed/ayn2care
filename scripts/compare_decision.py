@@ -11,8 +11,8 @@ from src.decision.decider import Reglages, decider, signaux
 from src.evaluation.evaluate import WIN_S, charger, chute_non_datee, evaluer, lire_chutes, scene
 
 INF = float('inf')
-GRILLE = [Reglages(seuil=s, descente_sol=d, seuil_sur=h, lente_s=l, perdu_s=q)
-          for s, d, h, l, q in itertools.product((.3, .5, .7), (.8, 1.0, 1.2), (.8, .95, 1.01), (5.0, INF), (2.0, INF))]
+GRILLE = [Reglages(seuil=s, angle_droit=a, lente_s=l, perdu_s=q)
+          for s, a, l, q in itertools.product((.3, .5, .7, .9), (20.0, 30.0, 45.0), (5.0, INF), (2.0, INF))]
 COMPTES = ['chutes', 'detectees', 'datees', 'fausses', 'videos_sans_chute', 'videos_fausse_alarme', 'heures']
 
 

@@ -2,9 +2,13 @@
 la personne est-elle au sol, et se relève-t-elle ?
 
 Trois déclencheurs :
-1. P(chute) >= seuil          -> on observe `confirmation_s`, puis on confirme ou on annule ;
+1. P(chute) >= seuil          -> on observe `confirmation_s`, puis on annule SEULEMENT si la personne est visible, tronc droit ;
 2. au sol et immobile longtemps sans alerte du modèle (glissade lente) -> confirmé ;
 3. squelette perdu juste après une descente (corps caché ou mal détecté) -> confirmé, par prudence.
+
+Pourquoi une preuve pour annuler : la première version annulait sur un simple doute (squelette perdu, descente peu visible)
+et supprimait de vraies chutes sur les données réelles (docs/RESULTATS_B.md). Contrepartie : une personne qui s'allonge
+volontairement déclenche une alerte si le modèle s'est alarmé, car rien ne distingue un lit du sol.
 
 Pas de période muette : après une annulation, une nouvelle chute déclenche aussitôt. Après une confirmation,
 une seule alerte tant que la personne ne s'est pas relevée. Tout est causal : rien n'utilise les images futures.
@@ -23,8 +27,7 @@ class Reglages:
     confirmation_s: float = 1.5     # observation avant de décider
     descente_sol: float = 1.0       # à partir d'ici, la personne est au sol
     descente_doute: float = 0.5     # entre les deux : lit, siège, ou chute depuis une chaise
-    seuil_sur: float = 0.95         # dans le doute, on confirme seulement si P(chute) atteint ce niveau
-    angle_couche: float = 55.0      # tronc considéré horizontal (degrés, 0 = vertical)
+    angle_droit: float = 30.0       # tronc à moins de cet angle de la verticale = personne droite, seule preuve qui annule une alarme
     lente_s: float = 5.0            # durée au sol, immobile, pour une glissade lente (inf = désactivé)
     perdu_s: float = 2.0            # durée sans squelette après une descente (inf = désactivé)
     releve_s: float = 1.0           # durée debout pour clore une chute confirmée
@@ -72,12 +75,11 @@ def decider(probas, t_centre, t_dispo, sk, fps, size=None, reglages=Reglages(), 
 
     def juger(i, pmax, dmax):
         """Issue après observation -> (statut, raison)."""
-        if not vu[i]: return ('confirme', 'squelette perdu après une descente') if dmax >= R.descente_doute else ('annule', 'personne sortie du champ')
-        d = desc[i]; couche = angle[i] >= R.angle_couche
+        if not vu[i]: return 'confirme', 'squelette perdu après une descente' if dmax >= R.descente_doute else 'squelette perdu pendant l\'alarme'
+        d = desc[i]
+        if angle[i] < R.angle_droit: return 'annule', 'la personne s\'est relevée' if d < R.descente_doute and (dmax >= R.descente_doute or d < dmax / 2) else 'descente faible (assise ou penchée)'
         if d >= R.descente_sol: return 'confirme', 'au sol, immobile' if immobile[i] else 'au sol, ne se relève pas'
-        if d < R.descente_doute and (dmax >= R.descente_doute or d < dmax / 2): return 'annule', 'la personne s\'est relevée'
-        if d >= R.descente_doute and couche and pmax >= R.seuil_sur: return 'confirme', 'allongée en hauteur moyenne, premier regard très sûr'
-        return 'annule', 'allongée en hauteur (lit ou canapé)' if couche else 'descente faible (assise ou penchée)'
+        return 'confirme', 'ne se redresse pas, hauteur incertaine'
 
     for i in range(n):
         t = i / fps; j = int(np.searchsorted(t_dispo, t + 1e-6, side='right')) - 1
