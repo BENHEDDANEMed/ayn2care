@@ -23,9 +23,10 @@ son SHA-256 est renvoyé par `/v1/model`.
 
 | Méthode | Route | Rôle |
 |---|---|---|
-| POST | `/v1/analyses` (champ `fichier`) | Vidéo (`.mp4 .avi .mov .mkv`) ou squelette `.npz` (`sk`, `fps`, `size`) -> `analysis_id` ; 300 Mo au plus |
+| POST | `/v1/analyses` (champ `fichier`, facultatifs `chambre` et `titre`, 80 caractères au plus) | Vidéo (`.mp4 .avi .mov .mkv`) ou squelette `.npz` (`sk`, `fps`, `size`) -> `analysis_id` ; 300 Mo au plus |
 | GET | `/v1/analyses`, `/v1/analyses/{id}` | Liste ; état (`en_cours`, `termine`, `erreur`) et verdict |
-| GET | `/v1/analyses/{id}/timeline` | Probabilités des 6 classes par fenêtre (`t` = centre, `t_dispo`), événements |
+| GET | `/v1/analyses/{id}/timeline` | Probabilités des 6 classes par fenêtre (`t` = centre, `t_dispo`), événements ; `seuil` = réglage actuel, `seuil_analyse` = celui qui a servi (nul si analyse ancienne) |
+| GET | `/v1/analyses/{id}/squelette` | `{fps, size, points}` : points `(N, 17, 3)`, `null` si absent ; 409 si l'analyse n'est pas terminée |
 | GET | `/v1/events?verdict=&statut=&alerte=` | Événements ; `verdict=fausse_alarme` = atlas des erreurs |
 | POST | `/v1/events/{id}/ack` `{"par": "..."}` | « J'y vais » ; seul le premier accusé compte |
 | POST | `/v1/events/{id}/feedback` `{"verdict": "vraie_chute"\|"fausse_alarme"\|"autre"}` | Qualification |

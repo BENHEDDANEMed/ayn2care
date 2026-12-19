@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+/* Police embarquée (Plus Jakarta Sans, licence OFL) : rien n'est chargé depuis Internet. */
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 200 800; font-display: swap;
+  src: url("./polices/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215; }
+@font-face { font-family: "Plus Jakarta Sans"; font-weight: 200 800; font-display: swap;
+  src: url("./polices/plus-jakarta-sans-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-0130, U+0132-0151, U+0154-02BA, U+1E00-1EFF; }
+
+/* Couleurs relevées sur le modèle choisi (explications/inspiration) */
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --color-fond: #ecede5;
+  --color-encre: #14201a;
+  --color-gris: #5c655f;
+  --color-piste: #f3f5ed;
+  --color-ligne: #e6e9de;
+  --color-sapin: #0d392a;
+  --color-sapin-2: #1d4b3b;
+  --color-sapin-3: #426456;
+  --color-brume: #c4d6cd;
+  --color-citron: #c5f037;
+  --color-citron-pale: #e9f9d2;
+  --color-lavande: #b6a8fc;
+  --color-lavande-pale: #e8e4fc;
+  --color-ciel: #98d6fd;
+  --color-corail: #f7785a;
+  --color-corail-pale: #fee5db;
+  --color-ambre: #fce3a6;
+}
+
+body { margin: 0; font-family: var(--font-sans); color: var(--color-encre); background: var(--color-fond); -webkit-font-smoothing: antialiased; }
+
+@layer base { button:not(:disabled), summary { cursor: pointer; } }
+
+@layer components {
+  .chiffres { font-variant-numeric: tabular-nums; letter-spacing: -0.045em; }
+  .carte { background: #fff; border-radius: 1.4rem; }
+  .carte-sapin { background: var(--color-sapin); color: #fff; border-radius: 1.4rem; }
+  /* halo citron en haut à droite, signature du modèle */
+  .halo { position: relative; overflow: hidden; }
+  .halo::before { content: ""; position: absolute; top: -110px; right: -70px; width: 270px; height: 270px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 42% 34%, #c5f037 0%, #a4d840 38%, #35a077 72%, rgba(13, 57, 42, 0) 100%); filter: blur(9px); }
+  .halo > * { position: relative; }
+  .tache { background: rgba(38, 82, 66, 0.92); border: 1px solid #33604f; border-radius: 1rem; }
+
+  .tuile { display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: .75rem; flex: none; }
+  .puce { display: inline-flex; align-items: center; gap: .3rem; border-radius: 999px; padding: .18rem .65rem; font-size: .82rem; font-weight: 650; white-space: nowrap; background: var(--color-citron-pale); color: #345404; }
+  .puce-corail { background: var(--color-corail-pale); color: #a5310f; }
+  .puce-lavande { background: var(--color-lavande-pale); color: #4a35b5; }
+
+  .bouton { display: inline-flex; align-items: center; justify-content: center; gap: .5rem; min-height: 2.75rem; border-radius: 999px; padding: .5rem 1.15rem; font-size: .95rem; font-weight: 650;
+    background: var(--color-citron); color: var(--color-encre); white-space: nowrap; transition: background .15s ease; }
+  .bouton:hover { background: #d4f75a; }
+  .bouton:disabled { background: #dfe2d6; color: var(--color-gris); cursor: not-allowed; }
+  .bouton-fantome { background: var(--color-sapin-3); color: #fff; }
+  .bouton-fantome:hover { background: #55786a; }
+  .bouton-clair { background: var(--color-piste); }
+  .bouton-clair:hover { background: #e4e8da; }
+
+  .segment { display: inline-flex; padding: .25rem; border-radius: 999px; background: var(--color-piste); }
+  .segment > button { position: relative; border-radius: 999px; min-height: 2.4rem; padding: .35rem 1rem; font-size: .9rem; font-weight: 600; color: var(--color-gris); }
+  .segment > button[aria-pressed="true"] { color: var(--color-encre); }
+
+  .champ { width: 100%; min-height: 2.9rem; border-radius: .95rem; padding: .6rem 1rem; background: #fff; border: 1px solid #cfd4c5; color: var(--color-encre); font-size: 1rem; }
+  .champ::placeholder { color: var(--color-gris); opacity: 1; }
+
+  .hachures { background: repeating-linear-gradient(135deg, #dde1d3 0 1.5px, transparent 1.5px 8px); }
+  .recharts-cartesian-axis-tick-value { font-size: 14px; fill: var(--color-gris); }
+  .recharts-surface:focus { outline: none; }
+}
+
+:focus-visible { outline: 3px solid var(--color-encre); outline-offset: 2px; }
+.carte-sapin :focus-visible { outline-color: #fff; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

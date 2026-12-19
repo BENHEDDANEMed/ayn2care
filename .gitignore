@@ -12,3 +12,4 @@ __pycache__/
 !.gitkeep
 *.pt
 data/api/
+data/api_demo/

@@ -8,6 +8,7 @@ Lancer : uvicorn api.main:app --port 8000      puis ouvrir http://localhost:8000
 | GET     | /v1/analyses                   | Liste des analyses |
 | GET     | /v1/analyses/{id}              | État et verdict |
 | GET     | /v1/analyses/{id}/timeline     | Courbe P(classe) par fenêtre, événements |
+| GET     | /v1/analyses/{id}/squelette    | Points du squelette, pour le dessiner sans la vidéo |
 | GET     | /v1/events?verdict=&statut=    | Événements (atlas des erreurs : verdict=fausse_alarme) |
 | POST    | /v1/events/{id}/ack            | « J'y vais » : arrête l'escalade |
 | POST    | /v1/events/{id}/feedback       | Vraie chute / fausse alarme / autre |
@@ -30,7 +31,7 @@ from dataclasses import replace
 from typing import Literal, Optional
 
 import numpy as np
-from fastapi import BackgroundTasks, FastAPI, File, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -111,7 +112,8 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         return dict(id=e['id'], analyse_id=e['analyse_id'], statut=e['statut'], raison=e['raison'],
                     debut_s=e['debut_s'], fin_s=e['fin_s'], t_alerte_s=e['t_alerte_s'], confiance=e['confiance'],
                     alerte=etat_alerte(e), alerte_le=e['alerte_le'], ack_le=e['ack_le'], ack_par=e['ack_par'],
-                    escalade_le=e['escalade_le'], verdict_soignant=e['verdict_soignant'], commentaire=e['commentaire'])
+                    escalade_le=e['escalade_le'], verdict_soignant=e['verdict_soignant'], commentaire=e['commentaire'],
+                    chambre=e['chambre'], titre=e['titre'])
 
     def trouver(id_):
         a = store.analyse(id_)
@@ -122,8 +124,9 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     def lancer(id_, chemin, est_video):
         """Tourne après la réponse (BackgroundTasks). La vidéo est effacée quoi qu'il arrive."""
         try:
+            R = reglages()                                       # lu une fois : c'est ce seuil qui a servi, même s'il change ensuite
             if est_video:
-                res, brut = analyser(chemin, tracker, det, reglages())
+                res, brut = analyser(chemin, tracker, det, R)
                 np.savez_compressed(dossier / 'squelettes' / f'{id_}.npz', sk=brut['sk'], idx=brut['idx'],
                                     fps=brut['fps'], size=brut['size'])
             else:
@@ -132,8 +135,9 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     size = tuple(int(v) for v in z['size']) if 'size' in z.files else None
                 if sk.ndim != 3 or sk.shape[1:] != (17, 3) or not fps > 0:
                     raise ValueError(f'squelette attendu (N, 17, 3) avec fps > 0, reçu {sk.shape} à {fps} img/s')
-                res = analyser_squelette(sk, fps, size, det, reglages())
+                res = analyser_squelette(sk, fps, size, det, R)
                 os.replace(chemin, dossier / 'squelettes' / f'{id_}.npz')
+            res['seuil_analyse'] = R.seuil
             store.terminer(id_, res, horloge())
         except ModuleNotFoundError as ex:
             store.echec(id_, f'module manquant pour lire une vidéo : {ex.name} (installer ultralytics et imageio)')
@@ -153,7 +157,8 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     seuil=reglages().seuil, entree='skeleton (B, 32, 17, 3)', sortie='logits (B, 6) -> softmax')
 
     @app.post('/v1/analyses', status_code=202)
-    async def envoyer(taches: BackgroundTasks, fichier: UploadFile = File(...)):
+    async def envoyer(taches: BackgroundTasks, fichier: UploadFile = File(...),
+                      chambre: Optional[str] = Form(None, max_length=80), titre: Optional[str] = Form(None, max_length=80)):
         ext = pathlib.Path(fichier.filename or '').suffix.lower()
         if ext not in VIDEOS | {'.npz'}:
             raise HTTPException(415, f'format refusé ({ext or "sans extension"}) : vidéo {sorted(VIDEOS)} ou squelette .npz')
@@ -167,7 +172,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     chemin.unlink()
                     raise HTTPException(413, 'fichier trop gros (300 Mo au plus)')
                 f.write(bloc)
-        store.nouvelle_analyse(id_, ext.lstrip('.'), horloge())
+        store.nouvelle_analyse(id_, ext.lstrip('.'), horloge(), (chambre or '').strip() or None, (titre or '').strip() or None)
         taches.add_task(lancer, id_, chemin, ext in VIDEOS)
         return dict(analysis_id=id_, etat='en_cours')
 
@@ -180,6 +185,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         a = trouver(id_)
         r = a['resultat'] or {}
         return dict(analysis_id=id_, etat=a['etat'], erreur=a['erreur'], source=a['source'],
+                    chambre=a['chambre'], titre=a['titre'],
                     duree_s=r.get('duree_s'), couverture_squelette=r.get('couverture_squelette'),
                     **(r.get('resume') or {}), modele=r.get('modele'))
 
@@ -190,7 +196,22 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
             raise HTTPException(409, f"analyse {a['etat']}" + (f" : {a['erreur']}" if a['erreur'] else ''))
         r = a['resultat']
         return dict(analysis_id=id_, duree_s=r['duree_s'], fps=r['fps'], classes=CLASSES, seuil=reglages().seuil,
+                    seuil_analyse=r.get('seuil_analyse'),        # nul pour une analyse antérieure à cet ajout
                     courbe=r['courbe'], evenements=[vue(e) for e in store.evenements(analyse_id=id_)])
+
+    @app.get('/v1/analyses/{id_}/squelette')
+    def squelette(id_: str):
+        """Points (N, 17, 3) : x, y en pixels et confiance ; null si le point est absent."""
+        a = trouver(id_)
+        if a['etat'] != 'termine':
+            raise HTTPException(409, f"analyse {a['etat']}")
+        chemin = dossier / 'squelettes' / f'{id_}.npz'
+        if not chemin.exists():
+            raise HTTPException(404, 'squelette introuvable')
+        with np.load(chemin, allow_pickle=False) as z:
+            sk, fps = z['sk'].astype(float).round(1), float(z['fps'])
+            size = [int(v) for v in z['size']] if 'size' in z.files else None
+        return dict(fps=fps, size=size, points=np.where(np.isfinite(sk), sk.astype(object), None).tolist())
 
     @app.get('/v1/events')
     def evenements(verdict: Optional[Literal['vraie_chute', 'fausse_alarme', 'autre']] = None,

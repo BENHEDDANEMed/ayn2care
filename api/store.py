@@ -26,6 +26,11 @@ class Store:
         self.chemin, self.verrou = str(chemin), threading.Lock()
         with self.cx() as c:
             c.executescript(SCHEMA)
+            # base créée avant l'interface : on ajoute les colonnes sans toucher aux lignes existantes
+            presentes = {r['name'] for r in c.execute('PRAGMA table_info(analyses)')}
+            for col in ('chambre', 'titre'):
+                if col not in presentes:
+                    c.execute(f'ALTER TABLE analyses ADD COLUMN {col} TEXT')
 
     @contextmanager
     def cx(self):
@@ -39,9 +44,10 @@ class Store:
                 c.close()
 
     # --- analyses ---
-    def nouvelle_analyse(self, id_, source, maintenant):
+    def nouvelle_analyse(self, id_, source, maintenant, chambre=None, titre=None):
         with self.cx() as c:
-            c.execute('INSERT INTO analyses VALUES (?,?,?,?,?,?)', (id_, maintenant, source, 'en_cours', None, None))
+            c.execute('INSERT INTO analyses (id, cree_le, source, etat, chambre, titre) VALUES (?,?,?,?,?,?)',
+                      (id_, maintenant, source, 'en_cours', chambre, titre))
 
     def terminer(self, id_, resultat, maintenant):
         """Enregistre le résultat ; chaque événement confirmé devient une alerte (horodatée maintenant)."""
@@ -72,22 +78,25 @@ class Store:
 
     def analyses(self):
         with self.cx() as c:
-            return [dict(r) for r in c.execute('SELECT id, cree_le, source, etat, erreur FROM analyses ORDER BY cree_le DESC')]
+            return [dict(r) for r in c.execute('SELECT id, cree_le, source, etat, erreur, chambre, titre FROM analyses'
+                                                ' ORDER BY cree_le DESC')]
 
-    # --- événements ---
+    # --- événements (avec la chambre et le titre de leur analyse) ---
+    EV = 'SELECT e.*, a.chambre, a.titre FROM evenements e LEFT JOIN analyses a ON a.id = e.analyse_id'
+
     def evenement(self, id_):
         with self.cx() as c:
-            r = c.execute('SELECT * FROM evenements WHERE id=?', (id_,)).fetchone()
+            r = c.execute(self.EV + ' WHERE e.id=?', (id_,)).fetchone()
         return dict(r) if r else None
 
     def evenements(self, analyse_id=None, statut=None, verdict=None):
-        q, a = 'SELECT * FROM evenements WHERE 1=1', []
+        q, a = self.EV + ' WHERE 1=1', []
         for col, val in (('analyse_id', analyse_id), ('statut', statut), ('verdict_soignant', verdict)):
             if val is not None:
-                q += f' AND {col}=?'
+                q += f' AND e.{col}=?'
                 a.append(val)
         with self.cx() as c:
-            return [dict(r) for r in c.execute(q + ' ORDER BY id', a)]
+            return [dict(r) for r in c.execute(q + ' ORDER BY e.id', a)]
 
     def accuser(self, id_, par, maintenant):
         """Premier accusé seulement : un second clic ne change ni l'heure ni la personne."""

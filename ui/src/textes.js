@@ -1,0 +1,76 @@
+// Traduit ce que l'API renvoie en phrases simples (B7). Aucun calcul de verdict ici : seulement des mots.
+// Pourquoi : un soignant doit comprendre une alerte en 3 secondes, sans probabilité ni vocabulaire technique.
+
+export const BANDEAU_DEMO = "Moteur de démonstration : règle simple, sans apprentissage. Ces résultats ne mesurent pas notre modèle.";
+
+// raison écrite par src/decision/decider.py -> [phrase pour le soignant, version très courte pour les blocs et les barres]
+export const RAISONS = {
+  "au sol, immobile": ["La personne est au sol et ne bouge plus.", "Au sol"],
+  "au sol, ne se relève pas": ["La personne est au sol et ne s'est pas relevée.", "Au sol"],
+  "glissade lente : au sol et immobile": ["La personne a glissé lentement et reste au sol.", "Glissade"],
+  "squelette perdu après une descente": ["La personne est descendue, puis n'est plus visible. À vérifier.", "Non visible"],
+  "allongée en hauteur moyenne, premier regard très sûr": ["Descente brusque, la personne est allongée, peut-être sur un meuble. À vérifier.", "Allongée"],
+  "la personne s'est relevée": ["La personne s'est relevée. Pas d'alerte.", "Relevée"],
+  "allongée en hauteur (lit ou canapé)": ["La personne s'est allongée sur un lit ou un canapé. Pas d'alerte.", "Au lit"],
+  "descente faible (assise ou penchée)": ["La personne s'est assise ou penchée. Pas d'alerte.", "Assise"],
+  "personne sortie du champ": ["La personne est sortie de l'image. Pas d'alerte.", "Sortie"],
+  "aucune descente suspecte": ["Aucune descente suspecte n'a été vue.", "Calme"],
+};
+const PREFIXE_ANNULEE = "alerte du modèle annulée : ";
+const sansPrefixe = (r) => (r.startsWith(PREFIXE_ANNULEE) ? r.slice(PREFIXE_ANNULEE.length) : r);
+
+/** Raison inconnue : on montre le texte brut plutôt que de le cacher. */
+export const phrase = (r) => RAISONS[sansPrefixe(r)]?.[0] ?? sansPrefixe(r);
+export const court = (r) => RAISONS[sansPrefixe(r)]?.[1] ?? sansPrefixe(r);
+
+export const CLASSES = {
+  chute: "Chute", au_sol_apres_chute: "Au sol après une chute", s_asseoir: "S'asseoir",
+  se_pencher_ramasser: "Se pencher, ramasser", s_allonger_volontaire: "S'allonger volontairement", autre: "Autre",
+};
+export const VERDICTS = { vraie_chute: "Vraie chute", fausse_alarme: "Fausse alarme", autre: "Autre" };
+
+/** La chambre telle que saisie ; « 12 » devient « Chambre 12 ». */
+export const lieu = (e) => (!e.chambre ? "Chambre non précisée" : /^\d/.test(e.chambre) ? `Chambre ${e.chambre}` : e.chambre);
+export const etatEvenement = (e) => (e.statut === "annule" ? "annule" : e.alerte);
+export const estOuverte = (e) => e.alerte === "en_attente" || e.alerte === "escaladee";
+/** Les alertes escaladées d'abord, puis la plus ancienne. */
+export const parUrgence = (a, b) => (b.alerte === "escaladee") - (a.alerte === "escaladee") || a.alerte_le - b.alerte_le;
+/** confiance = 0 : le modèle n'avait rien signalé, les règles du second regard ont décidé. */
+export const decideSeul = (e) => !e.confiance;
+export const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
+
+// --- nombres et durées à la française ---
+export const decimal = (x, d = 2) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: d }).format(x);
+export const secondes = (s) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(s)} s`; // instant DANS la vidéo
+export const pourcent = (p) => `${Math.round(p * 100)} %`;
+/** Durée RÉELLE, temps écoulé depuis une alerte. */
+export function duree(s) {
+  s = Math.max(0, Math.trunc(s));
+  const deux = (n) => String(n).padStart(2, "0");
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.trunc(s / 60)} min ${deux(s % 60)} s`;
+  return `${Math.trunc(s / 3600)} h ${deux(Math.trunc((s % 3600) / 60))} min`;
+}
+export const heure = (t, avecSecondes = false) =>
+  new Date(t * 1000).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", ...(avecSecondes && { second: "2-digit" }) });
+
+// --- les trois questions du cours : que s'est-il passé, qu'est-ce que cela veut dire, que faire ---
+export function troisReponses(analyse, evenements) {
+  if (analyse.verdict === "chute") {
+    const n = evenements.filter((e) => e.statut === "confirme").length;
+    const ou = lieu(analyse);
+    return [
+      `Chute détectée à ${secondes(analyse.debut_s)}${n > 1 ? ` (${n} événements)` : ""}`,
+      phrase(analyse.explication[0]),
+      !analyse.chambre ? "Allez voir la personne." : ou.startsWith("Chambre") ? `Allez voir la c${ou.slice(1)}.` : `Allez voir : ${ou}.`,
+    ];
+  }
+  return [evenements.length ? "Descente vérifiée, pas de chute" : "Pas de chute",
+    [...new Set(analyse.explication.map(phrase))].join(" "), "Rien à faire."];
+}
+
+/** Message d'échec de l'API -> [ce qui se passe, quoi faire]. */
+export const erreurAnalyse = (message) => ((message ?? "").includes("module manquant")
+  ? ["Ce poste n'a pas encore le module qui lit les vidéos.",
+    "Envoyez un squelette .npz ou utilisez un scénario préparé. Pour les vidéos, installez ultralytics et imageio."]
+  : ["L'analyse n'a pas pu aller au bout.", "Vérifiez que le fichier est lisible, puis renvoyez-le."]);

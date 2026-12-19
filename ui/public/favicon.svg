@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" role="img" aria-label="AYN² Care">
+  <rect width="44" height="44" rx="13" fill="#0D392A"/>
+  <path d="M8 22 C15 11.5 29 11.5 36 22 C29 32.5 15 32.5 8 22Z" fill="none" stroke="#C5F037" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="22" cy="22" r="4.6" fill="#C5F037"/>
+</svg>
