@@ -25,6 +25,8 @@
 - **Vitesse des points** : gain net d'AUC pour les deux architectures ; le GRU gagne ≈ 6 points de rappel à fausses alarmes comparables. Retenu.
 - Le choix de l'architecture a été fait sur cette même validation croisée (optimisme possible). Seules 2 graines sur 3 dépassent 95 % de rappel pour le GRU + vitesse.
 
+**Attention au rappel :** il porte sur les 110 chutes qui ont au moins une fenêtre `chute`, sur 118 datées (6 clips UR Fall de moins de 3 s et 2 vidéos Le2i à pose trop faible). Sur 118, le modèle retenu est à environ 89 %.
+
 ## Pose locale sur CPU : vitesse et fidélité (A4/A7)
 Mesure sur une seule vidéo Le2i (`Coffee_room_01/video (1).avi`, 320×240, 25 img/s, chute des images 48 à 80), CPU 12 cœurs, modèle nano `yolo26n-pose`, ByteTrack, 15 img/s cibles (une image sur deux). Script : `scripts/bench_pose.py`. Une seule exécution : les temps varient avec la charge de la machine.
 
@@ -38,4 +40,4 @@ Mesure sur une seule vidéo Le2i (`Coffee_room_01/video (1).avi`, 320×240, 25 i
 - La cible ≥ 15 images/s n'est atteinte qu'à 320, où la couverture s'effondre : non retenu.
 - Export ONNX du modèle de pose : pas de gain (135 ms à 640) et couverture dégradée à 480 (56 %) : non retenu.
 - Piste : 480 est le meilleur compromis mesuré, à confirmer sur plus de vidéos (le modèle a été entraîné avec des squelettes à 640). Atteindre 15 img/s avec la fidélité de 640 demande un GPU ou un CPU plus rapide.
-- Mesure sur le modèle de chute seul : environ 14 ms par fenêtre.
+- Temps par fenêtre sur CPU : environ 4 ms pour le modèle de chute seul (ONNX Runtime) ; environ 14 ms dans la boucle de `video_to_alerts.py`, qui compte aussi le découpage en fenêtres et l'affichage.

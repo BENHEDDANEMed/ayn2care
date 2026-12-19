@@ -16,7 +16,7 @@ Les squelettes sont extraits à 12,5 img/s (Le2i) et 15 img/s (UR Fall). Durée 
 Couverture du squelette (part des images où la personne est détectée) : médiane **0,80**. **15 vidéos** sont sous 50 %. Les chutes les plus difficiles sont celles où le corps devient horizontal ou caché : la pose se perd pendant la chute (voir l'analyse d'erreurs, A6c).
 
 ## 3. Les chutes
-118 chutes datées (96 Le2i + 22 UR Fall). Durée médiane **0,74 s** (très inférieure à la fenêtre de 3 s), début médian à **5,2 s** dans la vidéo : il y a en général du contexte avant la chute. Une chute produit une médiane de **3 fenêtres** `chute`. Conséquence : un vote ou un lissage sur plusieurs fenêtres consécutives n'apporte rien (confirmé en A6).
+118 chutes datées (96 Le2i + 22 UR Fall). Durée médiane **0,74 s** (très inférieure à la fenêtre de 3 s), début médian à **5,2 s** dans la vidéo : il y a en général du contexte avant la chute. Une chute produit une médiane de **3 fenêtres** `chute`, mais **8 chutes n'en produisent aucune** (6 clips UR Fall de moins de 3 s, 2 vidéos Le2i à pose trop faible) : elles sortent du calcul du rappel. Conséquence : un vote ou un lissage sur plusieurs fenêtres consécutives n'apporte rien (confirmé en A6).
 
 ## 4. Déséquilibre des classes
 
