@@ -1,0 +1,9 @@
+# Inférence et scripts locaux (versions testées en commentaire, Python 3.14, Windows)
+numpy              # 2.4.3
+onnxruntime        # 1.32.0
+ultralytics        # 8.4.244 (installe torch et opencv)
+lap>=0.5.12        # suivi ByteTrack
+imageio            # 2.38.2
+imageio-ffmpeg     # 0.8.2, lecture des .avi / .mp4
+pandas             # 2.3.3, scripts d'évaluation
+scikit-learn       # 1.8.0, scripts d'évaluation

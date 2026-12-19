@@ -17,7 +17,7 @@ L'application importe `src/preprocess/` et `src/model/` sans recopier leur code.
 
 | Nom | Valeur | Remarque |
 |---|---|---|
-| `WIN_S` | 3 s | Durée d'une fenêtre |
+| `WIN_S` | 3 s | Durée d'une fenêtre ; une vidéo plus courte n'en produit aucune |
 | `T_OUT` | 32 images | Chaque fenêtre est rééchantillonnée à 32 images |
 | `STRIDE_S` | 0,5 s | Une prédiction toutes les 0,5 s environ |
 | `MIN_CONF` | 0,3 | En dessous, le point est considéré comme manquant |
@@ -83,7 +83,7 @@ Un événement contient `debut_s`, `fin_s`, `t_alerte_s`, `confiance`, `statut` 
 
 - Scores pris sur les prédictions hors-pli, jamais sur le modèle final : il a vu toutes les vidéos.
 - Rappel calculé sur **toutes les chutes datées (118)**. Une chute sans fenêtre `chute` compte comme ratée.
-  Les scripts actuels comptent 110 vidéos : à confirmer ensemble. Les 8 chutes d'UR Fall non datées sont signalées à part.
+  Les scripts de A comptent les 110 chutes qui ont une fenêtre `chute` : environ 95 % ± 2 à 0,5, soit environ 89 % sur 118 (6 clips UR Fall de moins de 3 s, 2 vidéos Le2i à pose trop faible). Les 8 chutes d'UR Fall non datées sont signalées à part.
 - Seuil et règles de `decider` choisis sur les autres scènes que celle évaluée.
 - Fausses alarmes : donner le taux par heure **et** le nombre de vidéos touchées (0,55 h de vidéo au total).
 
