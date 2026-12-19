@@ -1,0 +1,4 @@
+node_modules/
+dist/
+# Scenarios synthetiques : regeneres par python ui/demo/scenarios.py
+public/demo/

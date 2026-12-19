@@ -1,0 +1,16 @@
+# Sert l'interface et redirige /api vers l'API : API_URL se change sans reconstruire l'image.
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+    client_max_body_size 310m;   # l'API accepte 300 Mo par envoi (nginx s'arrête à 1 Mo par défaut)
+
+    location /api/ {
+        proxy_pass ${API_URL}/;
+        proxy_set_header Host $proxy_host;
+        proxy_read_timeout 600s;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

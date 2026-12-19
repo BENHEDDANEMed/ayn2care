@@ -1,0 +1,52 @@
+# Interface AYN² Care (B6, B7)
+
+React + Vite, mêmes outils et même organisation que l'interface du projet MLOps « prix des médicaments ».
+Décision de Zineb (19/12/2026) : **pas de Streamlit**. Le style suit le modèle choisi (vert sapin, citron, lavande).
+
+## Lancer
+
+Trois commandes, depuis la racine du dépôt (Node 22 et le `.venv` de l'API) :
+
+```powershell
+$env:AYN2_DATA = "data/api_demo"; .venv\Scripts\python -m uvicorn api.main:app --port 8000
+```
+
+```powershell
+.venv\Scripts\python ui/demo/scenarios.py
+```
+
+```powershell
+cd ui; npm ci; npm run dev
+```
+
+Puis ouvrir http://localhost:5173. Autre adresse d'API : variable `API_URL` avant `npm run dev`.
+Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la racine.
+
+## Comment c'est rangé (`ui/`)
+
+| Fichier | Rôle |
+|---|---|
+| `src/api.js` | Seul fichier qui parle à l'API, par HTTP |
+| `src/donnees.jsx` | Données communes, relues toutes les 2 s ; « J'y vais » ; nom du soignant |
+| `src/textes.js` | Raisons techniques → phrases simples, nombres en français |
+| `src/nuit.js` | Calculs d'affichage du Poste de nuit (fonctions pures) |
+| `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Soignant`, `ui` (cartes, pastilles) |
+| `src/pages/` | `Poste` (accueil), `Analyser`, `Resultat`, `Alertes` |
+| `demo/scenarios.py` | Cinq squelettes synthétiques, écrits dans `public/demo/` (non versionné) |
+| `Dockerfile`, `nginx/` | Image de production : fichiers statiques et relais `/api` (non testée) |
+
+## Pourquoi ces choix
+
+- **Tout en une vue** : dès 1024 × 600, la page remplit la fenêtre sans défiler (variante `vue:` de `styles.css`), avec le cadre de l'interface MLOps. Les tailles suivent la fenêtre, et chaque carte mesure sa place (`useHauteur`) pour choisir son nombre de lignes. Les listes longues défilent dans leur carte. Plus petit, ou avec un fort zoom : les cartes s'empilent et la page défile.
+- **Relais `/api`** : le navigateur ne voit qu'une adresse, donc pas de problème CORS, et l'adresse de l'API change sans toucher au code.
+- **Relecture toutes les 2 s** plutôt que WebSocket : plus simple, et une alerte reste visible en moins de 3 s. Le WebSocket existe dans l'API si besoin.
+- **L'interface ne décide rien** : verdict, seuil et escalade viennent de l'API. Elle traduit et met en forme.
+- **Pas de faux chiffre** : donnée absente = « pas encore disponible » ; une mini-courbe n'apparaît qu'à partir de deux valeurs réelles.
+- **Courbe P(chute) en traits droits** : un lissage inventerait des valeurs entre deux fenêtres.
+- **Blocs réunis dans la frise** : si deux analyses d'une chambre se touchent, on garde l'état le plus urgent et on écrit le nombre. L'heure n'est jamais décalée.
+- **« Résultat à vérifier » sous 60 % d'images avec une personne visible** : choix d'affichage (`COUVERTURE_FAIBLE`), pas une mesure.
+- **Couleur toujours doublée d'un mot**, police embarquée (Plus Jakarta Sans, licence OFL) : l'interface marche sans Internet.
+
+## Reste à faire
+
+Lecteur synchronisé (squelette, vidéo, courbe), Atlas des erreurs, Réglages, page « Comprendre le projet », authentification (B8).
