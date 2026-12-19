@@ -16,6 +16,8 @@ def test_windows_shape():
     w = list(make_windows(fake_fall(), 15.0)); assert w and all(x.shape == (T_OUT, 17, 3) and np.isfinite(x).all() for _, x, _ in w)
 
 def test_model_output():
+    from src.model.detector import MODEL_PATH
+    if not pathlib.Path(MODEL_PATH).exists(): return print('IGNORÉ test_model_output : models/model.onnx absent (non versionné)')
     det = FallDetector(str(ROOT / 'models' / 'model.onnx')); X = np.stack([x for _, x, _ in make_windows(fake_fall(), 15.0)])
     p = det.predict_proba(X); assert p.shape == (len(X), 6) and np.allclose(p.sum(1), 1, atol=1e-4) and np.isfinite(p).all()
     assert det.predict_proba(X[0]).shape == (1, 6)
