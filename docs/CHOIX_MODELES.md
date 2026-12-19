@@ -25,6 +25,8 @@
 - **Vitesse des points** : gain net d'AUC pour les deux architectures ; le GRU gagne ≈ 6 points de rappel à fausses alarmes comparables. Retenu.
 - Le choix de l'architecture a été fait sur cette même validation croisée (optimisme possible). Seules 2 graines sur 3 dépassent 95 % de rappel pour le GRU + vitesse.
 
+**Attention au rappel :** il porte sur les 110 chutes qui ont au moins une fenêtre `chute`, sur 118 datées (6 clips UR Fall de moins de 3 s et 2 vidéos Le2i à pose trop faible). Sur 118, le modèle retenu est à environ 89 %.
+
 ## Pose locale sur CPU : vitesse et fidélité (A4/A7)
 Mesure sur une seule vidéo Le2i (`Coffee_room_01/video (1).avi`, 320×240, 25 img/s, chute des images 48 à 80), CPU 12 cœurs, modèle nano `yolo26n-pose`, ByteTrack, 15 img/s cibles (une image sur deux). Script : `scripts/bench_pose.py`. Une seule exécution : les temps varient avec la charge de la machine.
 

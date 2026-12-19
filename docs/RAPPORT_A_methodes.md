@@ -33,7 +33,7 @@ Entrée : fenêtre `(32, 17, 3)`. Le modèle calcule lui-même les **vitesses** 
 
 **Métriques.**
 - AUC « chute contre le reste », sur les fenêtres.
-- **Rappel par vidéo :** une chute est détectée si au moins une de ses fenêtres `chute` dépasse le seuil.
+- **Rappel par vidéo :** une chute est détectée si, dans sa vidéo, au moins une alarme tombe sur une fenêtre `chute` ou `au_sol_apres_chute`, ou jusqu'à 1 s avant. **Il est calculé sur les 110 chutes qui ont au moins une fenêtre `chute`, sur 118 datées** (voir section 7).
 - **Fausses alarmes par heure :** une alarme est le début d'une série de fenêtres au-dessus du seuil ; elle est comptée juste si elle tombe sur une fenêtre `chute` ou `au_sol_apres_chute`, ou jusqu'à 1 s avant. L'heure est le temps de vidéo couvert (nombre de fenêtres × 0,5 s).
 
 ## 5. Résultats (nano, 3 graines, moyenne ± écart-type)
@@ -50,7 +50,7 @@ Entrée : fenêtre `(32, 17, 3)`. Le modèle calcule lui-même les **vitesses** 
 - **Pose moyenne :** meilleure couverture des squelettes (0,87 contre 0,78) mais pas de gain de détection et plus de fausses alarmes : non retenue.
 - **Lissage et confirmation « au sol » :** aucun gain (une chute ne couvre que 3 fenêtres en médiane).
 - **Modèle final :** GRU + vitesse entraîné sur toutes les scènes (15 % des vidéos en validation), moyenne des probabilités de 3 graines, exporté en ONNX et vérifié contre PyTorch (écart < 0,001). Taille 5,5 Mo, environ 4 ms par fenêtre sur CPU (modèle seul).
-- Seuil de travail provisoire : 0,5 (environ 95 % ± 2 de rappel pour environ 65 fausses alarmes/h). Le seuil définitif est fixé côté application (tâche B2).
+- Seuil de travail provisoire : 0,5 (environ 95 % ± 2 de rappel sur 110 chutes, environ 89 % sur les 118 chutes datées, pour environ 65 fausses alarmes/h). Le seuil définitif est fixé côté application (tâche B2).
 
 ## 6. Analyse des erreurs (A6c)
 Analyse visuelle de 33 erreurs à un seuil de 0,7, sur les prédictions de la première validation croisée (avant l'ajout des vitesses, donc antérieure au modèle final).
@@ -60,7 +60,8 @@ Analyse visuelle de 33 erreurs à un seuil de 0,7, sur les prédictions de la pr
 - **Positions basses sans chute (A8) :** voir `A8_stress_substitution.md` : environ 2 vidéos sur 3 où la personne s'allonge dans UR Fall déclenchent une alarme à 0,5.
 
 ## 7. Limites de la méthode
-1. **Optimisme possible :** l'architecture et les entrées (vitesse) ont été choisies sur la même validation croisée que celle qui sert à rapporter les résultats. Il n'y a pas de jeu de test indépendant. Seules 2 graines sur 3 dépassent 95 % de rappel pour le GRU + vitesse : le chiffre à citer est « environ 95 % ± 2 », pas 95 %.
+0. **Chutes hors du calcul du rappel :** 8 des 118 chutes datées n'ont aucune fenêtre `chute` (6 clips UR Fall de moins de 3 s, donc sans aucune fenêtre ; 2 vidéos Le2i, Home_01 10 et 18, à la pose trop faible). Comptées comme manquées, le rappel passe d'environ 95 % à **environ 89 %** (≈ 104 sur 118). S'y ajoutent les 8 chutes d'UR Fall non datées, jamais évaluées.
+1. **Optimisme possible :** l'architecture et les entrées (vitesse) ont été choisies sur la même validation croisée que celle qui sert à rapporter les résultats. Il n'y a pas de jeu de test indépendant. Seules 2 graines sur 3 dépassent 95 % de rappel pour le GRU + vitesse : le chiffre à citer est « environ 95 % ± 2 sur 110 chutes (environ 89 % sur 118) », pas 95 % seul.
 2. **Pas de test inter-base** (UP-Fall absente) et classes liées à la scène (voir le rapport sur les données).
 3. **Deux définitions des fausses alarmes ont circulé** (règle stricte, puis règle tolérante qui accepte l'après-chute et 1 s avant). Seuls les chiffres de la règle tolérante apparaissent dans les tableaux ci-dessus ; les anciens chiffres ne sont pas comparables.
 4. **Délai d'alerte :** une fenêtre n'est complète qu'à sa fin. L'alerte arrive environ 1,5 s après le centre de la fenêtre ; sur la vidéo Le2i testée, la première alerte tombe environ 1 s après le début de la chute (une seule vidéo, présente dans les données d'entraînement : ce n'est pas une mesure de performance).
