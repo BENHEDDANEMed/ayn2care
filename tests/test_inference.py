@@ -35,6 +35,16 @@ def test_main_person_and_buffer():
     buf.push({}); assert len(buf.buf) == 45 and np.isnan(buf.skeleton()[-1]).all()
     assert len(list(make_windows(buf.skeleton() * 0 + np.nan_to_num(buf.skeleton()) + 1, 15.0))) <= 1                # une fenêtre complète = au plus une fenêtre
 
+def test_every_person_is_evaluated():
+    from src.preprocess.pose import person_skeletons, main_person_skeleton
+    rng = np.random.default_rng(0); a, b = (100 * rng.random((2, 17, 3))).astype(np.float32); a[:, 2] = b[:, 2] = .9
+    per = [{1: a, 2: b}] * 45 + [{1: a}] * 45                                 # soignant (1) présent plus longtemps que le résident (2)
+    sk = person_skeletons(per)
+    assert list(sk) == [1, 2] and (main_person_skeleton(per) == a).all()
+    assert sk[2].shape == (90, 17, 3) and (sk[2][:45] == b).all() and np.isnan(sk[2][45:]).all()
+    assert len(list(make_windows(sk[2], 15.0))) >= 1                          # le résident a bien des fenêtres
+    assert person_skeletons([{}, {}]) == {}
+
 if __name__ == '__main__':
     for n, f in list(globals().items()):
         if n.startswith('test_'): f(); print('OK', n)
