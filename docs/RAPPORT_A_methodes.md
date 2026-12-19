@@ -8,7 +8,7 @@ Vidéo → **YOLO-pose** (17 points COCO, famille nano) + **ByteTrack** → sque
 Choix des squelettes plutôt que des pixels : modèle léger, indépendant du décor et des visages (anonymat), mais dépendant de la qualité de la pose.
 
 ## 2. Prétraitement et étiquettes
-- **Personne principale :** la piste ByteTrack présente le plus souvent dans la vidéo ; les images où elle est absente restent vides.
+- **Personne principale :** la piste ByteTrack présente le plus souvent dans la vidéo ; les images où elle est absente restent vides. C'est la règle d'entraînement et d'évaluation ; en inférence locale, `video_to_alerts.py` évalue désormais chaque personne suivie (effet sur les fausses alarmes non mesuré).
 - **Nettoyage :** points de confiance < 0,3 écartés ; trous ≤ 1 s interpolés.
 - **Fenêtres :** 3 s rééchantillonnées à 32 images, pas de 0,5 s ; fenêtre gardée si la personne est présente dans au moins 50 % des images. Les fenêtres se chevauchent donc à 83 %.
 - **Normalisation :** (x, y) = position moins le bassin au début de la fenêtre, divisée par la longueur du tronc ; 3e canal = confiance (0 pour un point absent).
