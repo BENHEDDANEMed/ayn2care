@@ -1,5 +1,9 @@
 @import "tailwindcss";
 
+/* Vue unique (`vue:`) : sur un écran d'ordinateur, la page remplit exactement la fenêtre, sans défilement.
+   En dessous (téléphone, fenêtre très basse, zoom fort), les cartes s'empilent et la page défile. */
+@custom-variant vue (@media (min-width: 1024px) and (min-height: 600px));
+
 /* Police embarquée (Plus Jakarta Sans, licence OFL) : rien n'est chargé depuis Internet. */
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 200 800; font-display: swap;
   src: url("./polices/plus-jakarta-sans-latin-wght-normal.woff2") format("woff2");
@@ -31,6 +35,9 @@
 }
 
 body { margin: 0; font-family: var(--font-sans); color: var(--color-encre); background: var(--color-fond); -webkit-font-smoothing: antialiased; }
+
+/* Toutes les tailles sont en rem : elles suivent donc la fenêtre, du portable au vidéoprojecteur */
+@media (min-width: 1024px) and (min-height: 600px) { html { font-size: clamp(14px, min(2vh, 1.05vw), 22px); } }
 
 @layer base { button:not(:disabled), summary { cursor: pointer; } }
 

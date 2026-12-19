@@ -31,12 +31,12 @@ function Attente({ debut }) {
 function DeuxRegards({ chrono, seuil }) {
   const p = chrono.courbe.length ? Math.max(...chrono.courbe.map((c) => c.probas.chute)) : null;
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 md:max-vue:grid-cols-2 vue:gap-3">
       <Carte index={1}>
         <EnTete titre={<span className="flex items-center gap-2"><Eye className="size-5" aria-hidden />Premier regard : le modèle</span>} />
         {p === null ? <p className="mt-3">Vidéo trop courte ou personne trop peu visible : le modèle n'a rien pu analyser.</p> : (
           <>
-            <p className="chiffres mt-2 text-[2.5rem] leading-tight font-bold">{pourcent(p)}</p>
+            <p className="chiffres mt-1 text-[2.3rem] leading-tight font-bold">{pourcent(p)}</p>
             <p className="text-gris">P(chute) la plus haute · seuil {pourcent(seuil)}</p>
             <p className="mt-2">{p >= seuil ? "La descente ressemble à une chute." : "Le modèle n'a rien signalé."}</p>
           </>)}
@@ -45,7 +45,7 @@ function DeuxRegards({ chrono, seuil }) {
         <EnTete titre={<span className="flex items-center gap-2"><ListChecks className="size-5" aria-hidden />Second regard : les règles</span>} />
         {!chrono.evenements.length && <p className="mt-3">Aucune descente à vérifier.</p>}
         {chrono.evenements.map((e) => (
-          <div key={e.id} className="mt-4">
+          <div key={e.id} className="mt-3">
             {/* ici c'est la décision qui compte ; le suivi de l'alerte est sur la page Alertes */}
             <Pastille etat={e.statut} />
             <p className="mt-2">{decideSeul(e) && <b>Décidé par le second regard. </b>}{phrase(e.raison)}</p>
@@ -60,10 +60,10 @@ function DeuxRegards({ chrono, seuil }) {
 /** Traits droits entre les points réels : pas de lissage, donc rien d'inventé entre deux fenêtres. */
 function CourbeChute({ chrono, seuil }) {
   return (
-    <Carte index={3}>
+    <Carte index={3} className="carte flex min-w-0 flex-col">
       <EnTete titre="Ce que le modèle a vu, seconde par seconde" sousTitre="P(chute) par fenêtre · zone colorée : la descente · trait : la décision" />
-      <div className="mt-3 h-72" role="img" aria-label={`Probabilité de chute pendant la vidéo, seuil ${pourcent(seuil)}`}>
-        <ResponsiveContainer>
+      <div className="mt-3 h-72 vue:h-auto vue:min-h-44 vue:flex-1" role="img" aria-label={`Probabilité de chute pendant la vidéo, seuil ${pourcent(seuil)}`}>
+        <ResponsiveContainer width="100%" height="100%">
           <LineChart data={chrono.courbe.map((c) => ({ t: c.t, p: c.probas.chute }))} margin={{ top: 22, right: 20, left: 0, bottom: 4 }}>
             <CartesianGrid vertical={false} stroke="#e6e9de" />
             {chrono.evenements.map((e) => (
@@ -93,7 +93,7 @@ function Details({ a, chrono }) {
     ["Si ce n'était pas une chute, ce serait", CLASSES[a.classe_la_plus_proche_sinon] ?? "sans objet"], ["Raison technique", a.explication.join(" ; ")],
   ];
   return (
-    <details className="carte p-5">
+    <details className="carte shrink-0 p-5 vue:px-4 vue:py-3">
       <summary className="min-h-6 font-bold">Détails pour l'évaluateur</summary>
       <dl className="mt-3 divide-y divide-ligne">
         {lignes.map(([nom, v]) => <div key={nom} className="grid gap-x-4 py-2 sm:grid-cols-[20rem_1fr]"><dt className="text-gris">{nom}</dt><dd className="break-words">{v}</dd></div>)}
@@ -108,13 +108,15 @@ function Contenu({ a, chrono }) {
   return (
     <>
       {a.couverture_squelette < COUVERTURE_FAIBLE && <Panne>La personne a été peu visible ({pourcent(a.couverture_squelette)} des images), résultat à vérifier.</Panne>}
-      <Carte className="carte-sapin halo">
-        <dl className="grid gap-6 p-2 md:grid-cols-3 md:pr-28">
-          {troisReponses(a, chrono.evenements).map((r, i) => <div key={i}><dt className="text-brume">{questions[i]}</dt><dd className="mt-1 text-[1.4rem] leading-snug font-bold tracking-tight">{r}</dd></div>)}
+      <Carte className="carte-sapin halo shrink-0">
+        <dl className="grid gap-6 p-2 vue:px-2 vue:py-0.5 md:grid-cols-3 md:pr-28">
+          {troisReponses(a, chrono.evenements).map((r, i) => <div key={i}><dt className="text-brume">{questions[i]}</dt><dd className="mt-1 text-[1.4rem] leading-snug vue:text-[1.25rem] font-bold tracking-tight">{r}</dd></div>)}
         </dl>
       </Carte>
-      <DeuxRegards chrono={chrono} seuil={seuil} />
-      {chrono.courbe.length > 0 && <CourbeChute chrono={chrono} seuil={seuil} />}
+      <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 vue:flex-1 vue:gap-3 ${chrono.courbe.length ? "vue:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
+        <DeuxRegards chrono={chrono} seuil={seuil} />
+        {chrono.courbe.length > 0 && <CourbeChute chrono={chrono} seuil={seuil} />}
+      </div>
       <Details a={a} chrono={chrono} />
     </>
   );

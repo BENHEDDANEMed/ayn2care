@@ -16,7 +16,7 @@ const LIENS = [
 function Navigation({ ouvertes }) {
   return (
     <nav aria-label="Navigation principale"
-      className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-ligne bg-fond py-1.5 md:sticky md:top-0 md:h-screen md:w-20 md:shrink-0 md:flex-col md:items-center md:justify-start md:gap-3 md:border-0 md:py-6">
+      className="fixed inset-x-0 bottom-0 z-40 flex justify-around border-t border-ligne bg-fond py-1.5 md:sticky md:top-0 md:h-dvh md:w-20 md:shrink-0 md:flex-col md:items-center md:justify-start md:gap-3 md:border-0 md:py-6 vue:w-[4.6rem] vue:py-4">
       <img src="/favicon.svg" alt="AYN² Care" className="mb-3 hidden size-12 md:block" />
       {LIENS.map(({ vers, nom, icone: Icone }) => (
         <NavLink key={vers} to={vers} end={vers === "/"} aria-label={vers === "/alertes" && ouvertes ? `${nom}, ${pluriel(ouvertes, "ouverte")}` : nom}
@@ -35,13 +35,13 @@ function Navigation({ ouvertes }) {
 export function Titre({ titre, sousTitre, children }) {
   const { sante } = useDonnees();
   return (
-    <header className="flex flex-wrap items-center gap-x-5 gap-y-3">
-      <div className="md:mr-auto">
+    <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 vue:flex-nowrap">
+      <div className="md:mr-auto vue:shrink-0">
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{titre}</h1>
         <p className="text-gris">{sousTitre}</p>
       </div>
       {sante?.demo && (
-        <p className="flex max-w-[27rem] items-center gap-2.5 rounded-2xl bg-[#e2e5d8] px-4 py-2 text-[0.85rem] leading-snug">
+        <p className="flex items-center gap-2.5 rounded-2xl bg-[#e2e5d8] px-4 py-2 text-[0.85rem] leading-snug max-vue:max-w-[27rem]">
           <FlaskConical className="size-4 shrink-0" aria-hidden />{BANDEAU_DEMO}
         </p>
       )}
@@ -53,11 +53,11 @@ export function Titre({ titre, sousTitre, children }) {
 /** Alerte visible sur toutes les pages, sauf sur les deux écrans qui la montrent déjà. */
 function Bandeau({ ouvertes }) {
   return (
-    <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="carte-sapin p-2.5">
-      <CarteAlerte key={ouvertes[0].id} e={ouvertes[0]} large />
+    <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="carte-sapin shrink-0 p-2 md:flex md:items-center">
+      <div className="flex-1"><CarteAlerte key={ouvertes[0].id} e={ouvertes[0]} large /></div>
       {ouvertes.length > 1 && (
-        <NavLink to="/alertes" className="mt-1 inline-flex min-h-11 items-center px-4 font-semibold underline underline-offset-4">
-          Voir {ouvertes.length > 2 ? `les ${ouvertes.length - 1} autres alertes` : "l'autre alerte"}
+        <NavLink to="/alertes" className="inline-flex min-h-11 items-center px-4 font-semibold underline underline-offset-4">
+          {ouvertes.length > 2 ? `${ouvertes.length - 1} autres alertes` : "1 autre alerte"}
         </NavLink>
       )}
     </motion.div>
@@ -69,9 +69,9 @@ export default function Cadre({ children }) {
   const { evenements, panne, message } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
   return (
-    <div className="flex min-h-screen">
+    <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
       <Navigation ouvertes={ouvertes.length} />
-      <main className="mx-auto grid w-full max-w-[1560px] min-w-0 flex-1 grid-cols-[minmax(0,1fr)] content-start gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2">
+      <main className="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2 vue:gap-3 vue:overflow-y-auto vue:py-3 vue:pr-4">
         {panne && <Panne>{panne} <span className="font-normal">Les données affichées peuvent être anciennes. Nouvel essai automatique.</span></Panne>}
         <AnimatePresence>
           {ouvertes.length > 0 && !["/", "/alertes"].includes(pathname) && <Bandeau ouvertes={ouvertes} />}

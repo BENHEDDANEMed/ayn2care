@@ -55,12 +55,12 @@ export default function Analyser() {
     <>
       <Titre titre="Analyser une vidéo" sousTitre="Le modèle regarde la descente, puis les règles vérifient comment elle se termine." />
       <Carte>
-        <form className="grid gap-5" onSubmit={soumettre}>
+        <form className="grid gap-5 vue:gap-4" onSubmit={soumettre}>
           <div><Segment nom="Que voulez-vous analyser ?" options={{ fichier: "Mon fichier", scenario: "Un scénario préparé" }} valeur={source} onChange={setSource} /></div>
           {source === "fichier" ? (
             <div>
               <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choisir(e.dataTransfer.files[0]); }}
-                className="flex min-h-44 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#cfd4c5] bg-piste p-6 text-center focus-within:border-encre hover:border-sapin-3">
+                className="flex min-h-44 vue:min-h-40 cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[#cfd4c5] bg-piste p-6 text-center focus-within:border-encre hover:border-sapin-3">
                 <input type="file" accept={FORMATS} className="sr-only" onChange={(e) => choisir(e.target.files[0])} />
                 <span className="tuile bg-citron"><Upload className="size-5" aria-hidden /></span>
                 <b>{fichier ? fichier.name : "Choisir un fichier ou le déposer ici"}</b>
@@ -72,7 +72,7 @@ export default function Analyser() {
             <fieldset>
               <legend className="mb-3 text-gris">Squelettes synthétiques : mouvements dessinés par calcul, sans personne filmée.</legend>
               {scenarios?.length === 0 && <Panne>Scénarios absents. Lancez <code>python ui/demo/scenarios.py</code>, puis rechargez la page.</Panne>}
-              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-2 vue:grid-cols-5">
                 {scenarios?.map((s) => (
                   <label key={s.cle} className={`cursor-pointer rounded-2xl p-4 has-focus-visible:outline-3 ${scenario?.cle === s.cle ? "bg-sapin text-white" : "bg-piste hover:bg-[#e4e8da]"}`}>
                     <input type="radio" name="scenario" className="sr-only" checked={scenario?.cle === s.cle} onChange={() => setScenario(s)} />

@@ -37,6 +37,7 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 
 ## Pourquoi ces choix
 
+- **Tout en une vue** : dès 1024 × 600, la page remplit la fenêtre sans défiler (variante `vue:` de `styles.css`), avec le cadre de l'interface MLOps. Les tailles suivent la fenêtre, et chaque carte mesure sa place (`useHauteur`) pour choisir son nombre de lignes. Les listes longues défilent dans leur carte. Plus petit, ou avec un fort zoom : les cartes s'empilent et la page défile.
 - **Relais `/api`** : le navigateur ne voit qu'une adresse, donc pas de problème CORS, et l'adresse de l'API change sans toucher au code.
 - **Relecture toutes les 2 s** plutôt que WebSocket : plus simple, et une alerte reste visible en moins de 3 s. Le WebSocket existe dans l'API si besoin.
 - **L'interface ne décide rien** : verdict, seuil et escalade viennent de l'API. Elle traduit et met en forme.

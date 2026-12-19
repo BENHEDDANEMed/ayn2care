@@ -1,10 +1,12 @@
+import { Eye } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { duree, lieu, phrase } from "../textes.js";
+import { court, duree, lieu, phrase } from "../textes.js";
 
-/** Une alerte ouverte et ses deux actions. `large` : texte et boutons sur la même ligne (bandeau, page Alertes). */
-export default function CarteAlerte({ e, large = false }) {
+/** Une alerte ouverte et ses deux actions. `large` : texte et boutons sur la même ligne (bandeau, page Alertes).
+    `compacte` : deux lignes, pour montrer plusieurs alertes à la fois ; la phrase entière reste lue et au survol. */
+export default function CarteAlerte({ e, large = false, compacte = false }) {
   const { delaiEscalade, prendreEnCharge } = useDonnees();
   const [envoi, setEnvoi] = useState(false);
   const depuis = useMaintenant() - e.alerte_le;
@@ -12,8 +14,20 @@ export default function CarteAlerte({ e, large = false }) {
   const suite = e.alerte === "escaladee" ? " · Escaladée (simulation)"
     : reste === null ? "" : reste > 0 ? ` · Escalade dans ${duree(Math.ceil(reste))}` : " · Escalade en cours";
   const jyVais = async () => { setEnvoi(true); await prendreEnCharge(e); setEnvoi(false); };
+  if (compacte) {
+    return (
+      <div className="tache flex items-center gap-3 px-3 py-2" title={phrase(e.raison)}>
+        <div className="min-w-0 flex-1 leading-snug">
+          <p className="truncate"><b>{lieu(e)}</b><span aria-hidden> · {court(e.raison)}</span><span role="alert" className="sr-only">{lieu(e)}. {phrase(e.raison)}</span></p>
+          <p className="truncate text-[0.88rem] text-brume tabular-nums">Il y a {duree(depuis)}{suite}</p>
+        </div>
+        <button className="bouton !px-4" onClick={jyVais} disabled={envoi}>J'y vais</button>
+        <Link className="bouton bouton-fantome !px-3.5" to={`/analyses/${e.analyse_id}`} aria-label={`Voir la scène, ${lieu(e)}`} title="Voir la scène"><Eye className="size-4.5" aria-hidden /></Link>
+      </div>
+    );
+  }
   return (
-    <div className={`tache p-4 ${large ? "gap-4 md:flex md:items-center" : ""}`}>
+    <div className={`tache p-4 vue:px-4 vue:py-3 ${large ? "gap-4 md:flex md:items-center" : ""}`}>
       <div className="flex flex-1 items-start gap-3">
         <span className="tuile bg-corail text-lg font-extrabold text-encre" aria-hidden>!</span>
         <div className="leading-snug">

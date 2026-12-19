@@ -1,13 +1,32 @@
 // Composants repris de l'interface « prix des médicaments » (MLOps) et habillés avec le modèle choisi pour AYN² Care.
 import { animate, motion, useMotionValue, useReducedMotion, useTransform } from "framer-motion";
 import { Bell, Check, Eye, Footprints, TriangleAlert } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+
+/** Hauteur libre d'un bloc, en rem : chaque carte sait ainsi combien de lignes elle peut montrer sans défiler.
+    `null` hors de la vue unique (téléphone) : la carte grandit alors avec son contenu. */
+export function useHauteur() {
+  const ref = useRef(null);
+  const [rem, setRem] = useState(null);
+  useLayoutEffect(() => {
+    if (!ref.current || !window.ResizeObserver || !window.matchMedia) return undefined;
+    const vue = window.matchMedia("(min-width: 1024px) and (min-height: 600px)");
+    const mesurer = () => setRem(vue.matches ? ref.current.clientHeight / parseFloat(getComputedStyle(document.documentElement).fontSize) : null);
+    const observateur = new ResizeObserver(mesurer);
+    observateur.observe(ref.current);
+    vue.addEventListener("change", mesurer);
+    return () => { observateur.disconnect(); vue.removeEventListener("change", mesurer); };
+  }, []);
+  return [ref, rem];
+}
+/** Nombre de lignes de `taille` rem qui tiennent ; `defaut` quand la page défile. */
+export const places = (rem, taille, defaut) => (rem === null ? defaut : Math.max(1, Math.floor(rem / taille)));
 
 /** Carte animée à l'apparition : léger glissement et fondu, en cascade (décalage par index). */
 export function Carte({ className = "carte", index = 0, children, ...reste }) {
   const reduit = useReducedMotion();
   return (
-    <motion.section className={`${className} p-5`} initial={reduit ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
+    <motion.section className={`${className} p-5 vue:p-4`} initial={reduit ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4, delay: 0.04 + index * 0.05, ease: [0.22, 1, 0.36, 1] }} {...reste}>
       {children}
     </motion.section>
@@ -84,7 +103,7 @@ export function Pastille({ etat }) {
 const PASTELS = ["#fdd7c6", "#e1dffd", "#dcf1ff", "#e5f6c7", "#fce3a6"];
 export function Avatar({ chambre, rang }) {
   return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-full text-[0.85rem] font-bold" style={{ background: PASTELS[rang % PASTELS.length] }} aria-hidden>
+    <span className="grid size-9 shrink-0 place-items-center rounded-full text-[0.85rem] font-bold" style={{ background: PASTELS[rang % PASTELS.length] }} aria-hidden>
       {chambre ? chambre.slice(0, 3) : "?"}
     </span>
   );
