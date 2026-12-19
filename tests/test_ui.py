@@ -7,6 +7,7 @@ for d in (ROOT, ROOT / 'tests', ROOT / 'ui'): sys.path.insert(0, str(d))
 from fastapi.testclient import TestClient
 from api.main import create_app
 from api.store import Store
+from src.pipeline import DetecteurDemo
 from test_api import Horloge
 from test_decider import scene
 from demo.scenarios import SCENARIOS, ecrire, fichier_npz, squelette
@@ -21,6 +22,7 @@ class Client:
         r = self.http.post('/v1/analyses', files={'fichier': (nom, contenu)}, data=d); assert r.status_code == code, r.text; return r.json().get('analysis_id')
 
 def poste(**k):
+    k.setdefault('detecteur', DetecteurDemo())          # résultats identiques que model.onnx soit présent ou non
     h = Horloge(); app = create_app(tempfile.mkdtemp(), horloge=h, boucle=False, **k); return Client(app), app, h
 
 # --- textes ---

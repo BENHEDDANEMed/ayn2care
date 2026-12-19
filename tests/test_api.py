@@ -3,6 +3,7 @@ import io, sys, json, pathlib, tempfile, numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tests'))
 from fastapi.testclient import TestClient
 from api.main import create_app, seuil_pour_budget
+from src.pipeline import DetecteurDemo
 from test_decider import scene, CHUTE, DEBOUT
 
 class Horloge:
@@ -16,6 +17,7 @@ class ToujoursAlarme:
         P = np.full((len(X), 6), .02); P[:, 0] = .9; return P
 
 def client(**k):
+    k.setdefault('detecteur', DetecteurDemo())          # résultats identiques que model.onnx soit présent ou non
     h = Horloge(); app = create_app(tempfile.mkdtemp(), horloge=h, boucle=False, **k); return TestClient(app), app, h
 
 def npz(sk, fps=15.0, size=(320, 240)):
