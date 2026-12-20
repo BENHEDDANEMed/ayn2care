@@ -24,7 +24,7 @@ son SHA-256 est renvoyé par `/v1/model`.
 | Méthode | Route | Rôle |
 |---|---|---|
 | POST | `/v1/analyses` (champ `fichier`, facultatifs `chambre` et `titre`, 80 caractères au plus) | Vidéo (`.mp4 .avi .mov .mkv`) ou squelette `.npz` (`sk`, `fps`, `size`) -> `analysis_id` ; 300 Mo au plus |
-| GET | `/v1/analyses`, `/v1/analyses/{id}` | Liste ; état (`en_cours`, `termine`, `erreur`) et verdict ; `n_personnes` suivies (vidéos seulement). La courbe et le squelette sont ceux de la personne de l'alerte |
+| GET | `/v1/analyses`, `/v1/analyses/{id}` | Liste ; état (`en_cours`, `termine`, `erreur`) et verdict (`chute`, `pas_de_chute`, ou `analyse_impossible` si rien n'a pu être mesuré) ; `complete_s` = secondes ajoutées au début d'un clip de moins de 3 s ; `n_personnes` suivies (vidéos seulement). La courbe et le squelette sont ceux de la personne de l'alerte |
 | GET | `/v1/analyses/{id}/timeline` | Probabilités des 6 classes par fenêtre (`t` = centre, `t_dispo`), événements ; `seuil` = réglage actuel, `seuil_analyse` = celui qui a servi (nul si analyse ancienne) |
 | GET | `/v1/analyses/{id}/squelette` | `{fps, size, points}` : points `(N, 17, 3)`, `null` si absent ; 409 si l'analyse n'est pas terminée |
 | GET | `/v1/events?verdict=&statut=&alerte=` | Événements ; `verdict=fausse_alarme` = atlas des erreurs |
