@@ -1,0 +1,5 @@
+# L'image de l'API ne copie que api/ et src/ : le reste (données, vidéos, modèle, interface) n'est pas envoyé à Docker.
+*
+!api
+!src
+**/__pycache__
