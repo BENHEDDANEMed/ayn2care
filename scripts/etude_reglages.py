@@ -191,6 +191,20 @@ def figures(sortie):
         fig.suptitle(f'{n} ({len(mes)} essais)'); fig.tight_layout(); fig.savefig(f"{sortie}/figures/{re.sub(r'[^A-Za-z0-9_.-]', '-', n)}.png", dpi=150); plt.close(fig)
 
 
+def influence(tableau_csv, image):
+    """Un réglage par ligne : écart d'AP avec la référence, moyenne des 5 scènes (point) et étendue (trait). Bande grise = bruit entre graines."""
+    import matplotlib; matplotlib.use('Agg'); import matplotlib.pyplot as plt
+    with open(tableau_csv, encoding='utf-8') as f: L = list(csv.DictReader(f))
+    ref = {l['scene_notee']: float(l['ap_choix']) for l in L if l['reglage'] == 'reference'}; bruit = np.mean([float(l['ecart_graines']) for l in L if l['reglage'] == 'reference'])
+    d = {n: [float(l['ap_choix']) - ref[l['scene_notee']] for l in L if l['reglage'] == n] for n in {l['reglage'] for l in L} - {'reference'}}; ordre = sorted(d, key=lambda n: np.mean(d[n]))
+    plt.rcParams.update({'font.size': 10, 'text.color': '#1b2420', 'axes.labelcolor': '#4b554f', 'xtick.color': '#4b554f', 'ytick.color': '#1b2420'})
+    fig, ax = plt.subplots(figsize=(8, 8.2)); ax.axvspan(-bruit, bruit, color='#e6e8e4', lw=0); ax.axvline(0, color='#8a938d', lw=1)
+    for i, n in enumerate(ordre): ax.plot([min(d[n]), max(d[n])], [i, i], color='#9cc4b3', lw=2, solid_capstyle='round'); ax.plot(np.mean(d[n]), i, 'o', ms=8, color='#1f6f54', mec='white', mew=1.5)
+    ax.set_yticks(range(len(ordre)), [n.replace('=', ' = ') for n in ordre]); ax.tick_params(length=0); ax.spines[['top', 'right', 'left']].set_visible(False); ax.grid(axis='x', color='#eceeea', lw=.8); ax.set_axisbelow(True); ax.set_ylim(-.8, len(ordre) - .2)
+    ax.set_xlabel("Écart d'AP avec la référence (à droite : mieux)"); ax.set_title("Aucun réglage n'est meilleur dans toutes les scènes", loc='left', fontweight='bold', pad=26)
+    ax.text(0, 1.012, 'Point : moyenne des 5 scènes. Trait : de la pire à la meilleure scène. Bande grise : bruit entre graines.', transform=ax.transAxes, color='#4b554f', fontsize=9); fig.tight_layout(); fig.savefig(image, dpi=150); plt.close(fig)
+
+
 def reprendre(sortie, entree='/kaggle/input'):
     """Copie les essais déjà faits lors d'une session précédente (sortie du carnet ajoutée en Input)."""
     os.makedirs(f'{sortie}/essais', exist_ok=True); n = 0
