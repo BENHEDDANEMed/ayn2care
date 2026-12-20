@@ -90,6 +90,9 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     (dossier / 'squelettes').mkdir(parents=True, exist_ok=True)
     (dossier / 'tmp').mkdir(exist_ok=True)
     store = Store(dossier / 'ayn2care.db')
+    for reste in (dossier / 'tmp').iterdir():                   # arrêt brutal pendant une analyse : aucune vidéo ne doit rester
+        reste.unlink()
+    store.interrompre()
     det = detecteur or charger_detecteur()
     table_budget = pathlib.Path(table_budget)
 

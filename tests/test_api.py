@@ -93,6 +93,15 @@ def test_video_effacee_meme_en_cas_echec():
     dossier = pathlib.Path(app.state.store.chemin).parent
     assert not any((dossier / 'tmp').iterdir()) and not any((dossier / 'squelettes').iterdir())
 
+def test_redemarrage_apres_arret_brutal():
+    d = tempfile.mkdtemp(); create_app(d, detecteur=DetecteurDemo(), boucle=False)
+    (pathlib.Path(d) / 'tmp' / 'x.avi').write_bytes(b'video')
+    from api.store import Store
+    Store(pathlib.Path(d) / 'ayn2care.db').nouvelle_analyse('a1', 'avi', 0)
+    c = TestClient(create_app(d, detecteur=DetecteurDemo(), boucle=False))
+    assert not any((pathlib.Path(d) / 'tmp').iterdir())
+    r = c.get('/v1/analyses/a1').json(); assert r['etat'] == 'erreur' and 'redémarrage' in r['erreur']
+
 def test_budget_vers_seuil():
     table = [dict(seuil=.5, fa_par_heure=2.0, rappel=.95), dict(seuil=.8, fa_par_heure=.1, rappel=.9), dict(seuil=.95, fa_par_heure=.03, rappel=.7)]
     assert seuil_pour_budget(3, table) == (table[1], True) and seuil_pour_budget(.1, table) == (table[2], False)

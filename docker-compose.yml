@@ -1,0 +1,26 @@
+# B9 : l'application complète sur ce poste. Mode d'emploi : docs/DOCKER.md
+services:
+  api:
+    build: { context: ., dockerfile: api/Dockerfile }
+    environment:
+      AYN2_CLE: ${AYN2_CLE:?copier .env.example en .env et y mettre une clé}
+    volumes:
+      - ./models:/app/models:ro        # model.onnx n'est pas dans l'image ; absent = moteur de démonstration
+      - donnees:/donnees               # base SQLite et squelettes : gardés quand le conteneur est recréé
+    restart: unless-stopped            # relancée après un plantage ou un redémarrage de Docker
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+  ui:
+    build: ui
+    ports: ["127.0.0.1:8080:80"]       # cette machine seulement ; l'API n'est joignable que par l'interface
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  donnees:

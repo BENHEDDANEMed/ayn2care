@@ -63,6 +63,12 @@ class Store:
                     c.execute('INSERT INTO notifications (type, evenement_id, cree_le) VALUES (?,?,?)',
                               ('alerte', cur.lastrowid, maintenant))
 
+    def interrompre(self):
+        """Au démarrage : une analyse restée « en_cours » a été coupée par un arrêt du serveur, elle ne finira jamais."""
+        with self.cx() as c:
+            c.execute("UPDATE analyses SET etat='erreur', erreur=? WHERE etat='en_cours'",
+                      ("analyse interrompue par un redémarrage de l'API : renvoyer le fichier",))
+
     def echec(self, id_, message):
         with self.cx() as c:
             c.execute('UPDATE analyses SET etat=?, erreur=? WHERE id=?', ('erreur', message, id_))

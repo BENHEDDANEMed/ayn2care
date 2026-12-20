@@ -12,8 +12,8 @@ pour une installation réelle** auprès de résidents.
 | Alertes, chambre, titre, commentaire, nom du soignant | Oui, sans limite de durée | base SQLite `data/api/ayn2care.db` |
 | Clé d'accès | Non écrite par l'API ; gardée par le navigateur le temps de l'onglet | variable `AYN2_CLE` |
 
-Aucune image n'est gardée, ni hors événement ni pendant un événement. Deux restes possibles dans `data/api/tmp` : une
-vidéo si le serveur est tué pendant le traitement, et un fichier `.npz` refusé. Ils ne sont pas nettoyés au redémarrage.
+Aucune image n'est gardée, ni hors événement ni pendant un événement. Une vidéo ou un `.npz` refusé peut rester dans
+`data/api/tmp` si le serveur est tué pendant le traitement : ce dossier est vidé à chaque démarrage de l'API.
 
 Un squelette ne montre ni visage ni décor, mais reste une donnée personnelle : associé à une chambre et à une heure,
 il permet d'identifier la personne, et une chute renseigne sur sa santé.
@@ -64,7 +64,6 @@ personnes âgées entre dans ce champ, et comment une caméra en chambre y est t
 1. Autorisation de la CNDP, information et consentement des résidents.
 2. HTTPS, comptes individuels avec rôles, journal des accès, limite des tentatives.
 3. Durée de conservation et suppression automatique, chiffrement du disque.
-4. Nettoyage de `data/api/tmp` au démarrage.
 
 ## Sources
 
