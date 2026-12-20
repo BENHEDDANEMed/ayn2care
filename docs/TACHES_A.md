@@ -13,6 +13,7 @@ Les chiffres des tâches 1 à 3 ont été recalculés deux fois sur les 197 sque
 | 93 % | 62 % | 34 % |
 
 `extract` (`A4_extraction_squelettes`, cellule 4) et `main_person_skeleton` (`src/preprocess/pose.py`) ne gardent que l'identifiant le plus fréquent. Si ByteTrack change de numéro pendant la chute, la personne au sol est écartée. Ce n'est qu'une hypothèse : la personne peut aussi ne plus être détectée du tout.
+L'essai avec la pose moyenne (`A4c_test_pose_9_videos`) donnait déjà une meilleure couverture, sans meilleure détection des chutes : faire d'abord la comparaison ci-dessous, sans relancer A4.
 
 **À faire.**
 - [ ] Retrouver `pose_test.csv` (sortie de `A4c_test_pose_9_videos`) et comparer `couv_toute_detection` à `couv_suivie`.
@@ -21,14 +22,15 @@ Les chiffres des tâches 1 à 3 ont été recalculés deux fois sur les 197 sque
 
 **Vérification.** Refaire le tableau ci-dessus. Garder les anciens squelettes pour comparer.
 
-### 2. Dater les chutes d'UR Fall à l'œil
-**Problème.** `ur_fall_range` (`A4b_fenetres_labels`, cellule 2) estime les dates d'après le bassin du squelette, donc d'après le signal que le modèle reçoit aussi. 5 des 22 chutes estimées durent moins de 0,19 s (la plus courte : 0,07 s), ce qui est trop court pour une vraie chute.
+### 2. Dater les chutes d'UR Fall avec les étiquettes officielles
+**Problème.** `ur_fall_range` (`A4b_fenetres_labels`, cellule 2) estime les dates d'après le bassin du squelette, donc d'après le signal que le modèle reçoit aussi. Une des 22 durées estimées est impossible (0,07 s) ; quatre autres (0,13 s) sont à la limite de la précision à 15 images/s.
 
 **À faire.**
-- [ ] Noter pour les 30 chutes la première image de déséquilibre et la première image au sol.
-- [ ] Zineb en date aussi quelques-unes, pour mesurer l'accord entre nous deux.
+- [x] Utiliser `urfall-cam0-falls.csv`, publié avec UR Fall, au lieu de dater à l'œil (idée de Mohamed, PR #10).
+- [ ] Mesurer l'erreur d'instant par rapport à l'arrivée au sol, seule date vraiment annotée.
+- [ ] Décider ensemble si `events.csv` change : les chiffres B1, B2 et B4 du rapport changeraient.
 
-**Vérification.** Donner l'écart entre les dates estimées et les dates à l'œil. Les 8 chutes non datées deviennent évaluables.
+**Vérification.** Donner l'écart entre les dates estimées et les dates officielles, et son effet sur l'évaluation.
 
 ### 3. Remettre les notebooks avec leurs sorties
 **Problème.** Les 11 notebooks sont versionnés sans aucune sortie : personne ne peut vérifier les chiffres dans le dépôt.
