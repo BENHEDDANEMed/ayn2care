@@ -1,0 +1,38 @@
+# Dates officielles des chutes UR Fall
+
+Réponse à la tâche 2 de [TACHES_A.md](TACHES_A.md). Au lieu de dater les chutes à l'œil, on utilise les étiquettes
+publiées avec la base (`urfall-cam0-falls.csv`, [page d'UR Fall](https://fenix.ur.edu.pl/~mkepski/ds/uf.html)) :
+une étiquette par image, -1 debout, 0 en train de tomber, 1 au sol. Script : `scripts/ur_dates_officielles.py`.
+
+## Ce que valent ces étiquettes
+
+- Les images correspondent aux nôtres : même nombre d'images pour les 30 chutes, l'image n du fichier est notre image n-1.
+- **La phase « en train de tomber » dure toujours exactement 30 images (1 s)** avant l'arrivée au sol. C'est une
+  convention des auteurs : seule l'arrivée au sol est vraiment annotée. Le début officiel n'est donc pas plus exact
+  que notre estimation ; il est seulement indépendant du squelette.
+
+## Écart avec l'estimation par le bassin (22 chutes)
+
+- Fin de chute : 0,16 s d'écart en moyenne (0,57 s au plus). L'estimation trouvait bien l'arrivée au sol.
+- Début : l'estimation est en retard de 0,50 s en moyenne. C'est ce qui donnait des chutes de 0,07 s.
+
+## Effet sur l'évaluation (prédictions hors-pli, 3 graines, sans réentraînement)
+
+| | Dates estimées | Dates officielles |
+|---|---|---|
+| Rappel, modèle seul | 87,9 % | 87,9 % |
+| Rappel à ± 1 s, modèle seul | 82,8 % | 80,2 % |
+| Rappel à ± 1 s, second regard | 81,4 % | 78,8 % |
+| UR Fall : rappel à ± 1 s | 72,7 % | 59,1 % |
+| UR Fall : erreur d'instant | 0,21 s | 0,42 s |
+| Fausses alarmes par heure | 53 et 32 | inchangées |
+
+Le rappel ne bouge pas : les chutes sont trouvées. Seule la précision de l'instant baisse sur UR Fall. Avec les
+anciennes dates, l'instant était jugé par le même signal (le bassin) que celui que le modèle reçoit : c'était optimiste.
+Le modèle a été entraîné avec les dates estimées ; le réentraîner avec les dates officielles reste à faire.
+
+## Les 8 chutes non datées
+
+7 durent moins de 3 s, donc ne donnent aucune fenêtre : elles restent non évaluables (verdict « analyse impossible »
+prévu par Zineb). La huitième (fall-17, 3,2 s) n'a jamais été vue par le modèle final : elle est détectée, début
+annoncé à 1,47 s pour une chute officielle de 1,93 à 2,90 s.
