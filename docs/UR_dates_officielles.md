@@ -31,6 +31,20 @@ Le rappel ne bouge pas : les chutes sont trouvées. Seule la précision de l'ins
 anciennes dates, l'instant était jugé par le même signal (le bassin) que celui que le modèle reçoit : c'était optimiste.
 Le modèle a été entraîné avec les dates estimées ; le réentraîner avec les dates officielles reste à faire.
 
+## Erreur par rapport à l'arrivée au sol
+
+L'arrivée au sol (première image étiquetée 1) est la seule date vraiment annotée : **c'est la référence retenue**.
+Mêmes prédictions et mêmes règles que ci-dessus. Script : `scripts/ur_erreur_sol.py`.
+
+| UR Fall (22 chutes, 3 graines) | Début officiel (sol − 1 s) | Arrivée au sol |
+|---|---|---|
+| Erreur d'instant (médiane) | 0,42 s | 0,57 s |
+| Rappel à ± 1 s | 59,1 % | 62,1 % (41 sur 66) |
+
+- L'instant annoncé tombe en moyenne **0,55 s avant le sol** (médiane −0,58 s), dans 81 % des cas avant : au milieu
+  de la phase de chute.
+- Il est à ± 1 s du sol pour 41 des 48 chutes détectées (85 %).
+
 ## Les 8 chutes non datées
 
 7 durent moins de 3 s, donc ne donnent aucune fenêtre : elles restent non évaluables (verdict « analyse impossible »
