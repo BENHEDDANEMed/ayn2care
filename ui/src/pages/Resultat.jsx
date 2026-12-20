@@ -7,7 +7,7 @@ import { Titre } from "../composants/Cadre.jsx";
 import Lecteur from "../composants/Lecteur.jsx";
 import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, secondes, troisReponses } from "../textes.js";
+import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, score, secondes, troisReponses } from "../textes.js";
 
 // Choix d'AFFICHAGE, pas une mesure : sous 60 % d'images avec une personne visible, on demande de vérifier.
 const COUVERTURE_FAIBLE = 0.6;
@@ -36,8 +36,8 @@ function DeuxRegards({ chrono, seuil }) {
         <EnTete titre={<span className="flex items-center gap-2"><Eye className="size-5" aria-hidden />Premier regard : le modèle</span>} />
         {p === null ? <p className="mt-3">Vidéo trop courte ou personne trop peu visible : le modèle n'a rien pu analyser.</p> : (
           <>
-            <p className="chiffres mt-1 text-[2.3rem] leading-tight font-bold">{pourcent(p)}</p>
-            <p className="text-gris">P(chute) la plus haute · seuil {pourcent(seuil)}</p>
+            <p className="chiffres mt-1 text-[2.3rem] leading-tight font-bold">{score(p)}<span className="text-[1.1rem] font-semibold text-gris"> / 100</span></p>
+            <p className="text-gris">Score du modèle le plus haut · seuil {score(seuil)}. Ce n'est pas une probabilité.</p>
             <p className="mt-2">{p >= seuil ? "La descente ressemble à une chute." : "Le modèle n'a rien signalé."}</p>
           </>)}
       </Carte>
@@ -116,7 +116,7 @@ export default function Resultat() {
       } catch (e) {
         if (!actif) return;
         setVue((v) => ({ ...v, erreur: e.code === 404 ? "Cette analyse n'existe pas." : e.message }));
-        if (e.injoignable) minuteur = setTimeout(lire, 2000);
+        if (e.injoignable || e.code === 401) minuteur = setTimeout(lire, 2000);
       }
     };
     lire();

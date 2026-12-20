@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Titre } from "../composants/Cadre.jsx";
 import CarteAlerte from "../composants/CarteAlerte.jsx";
 import Soignant from "../composants/Soignant.jsx";
-import { Avatar, Carte, ChiffreAnime, Courbe, EnTete, Pastille, places, Segment, useHauteur } from "../composants/ui.jsx";
+import { Avatar, Carte, ChiffreAnime, Courbe, EnTete, Pastille, places, Segment, useHauteur, useVueUnique } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
 import { chambres, chambresPrioritaires, elements, FENETRES, frise, indicateurs, PART_PASSEE, parRaison } from "../nuit.js";
 import { court, duree, estOuverte, etatEvenement, heure, lieu, parUrgence, pluriel } from "../textes.js";
@@ -203,18 +203,21 @@ function Raisons({ ev }) {
 export default function Poste() {
   const { evenements: ev, analyses } = useDonnees();
   const el = useMemo(() => elements(ev ?? [], analyses), [ev, analyses]);
+  const vue = useVueUnique();
   const h = new Date();
   const date = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(h);
   return (
     <>
-      <Titre titre={`${h.getHours() >= 18 || h.getHours() < 5 ? "Bonsoir" : "Bonjour"}, équipe de nuit`} sousTitre={`${date[0].toUpperCase()}${date.slice(1)} · AYN² Care`}>
+      <Titre onglet="Poste de nuit" titre={`${h.getHours() >= 18 || h.getHours() < 5 ? "Bonsoir" : "Bonjour"}, équipe de nuit`} sousTitre={`${date[0].toUpperCase()}${date.slice(1)} · AYN² Care`}>
         <Soignant />
         <Link to="/analyser" className="bouton"><Video className="size-4.5" aria-hidden />Analyser une vidéo</Link>
       </Titre>
       {!ev ? <p className="text-gris">Chargement…</p> : (
         <>
+          {/* page qui défile : ce qui demande une action passe avant les chiffres */}
+          {!vue && <ATraiter ev={ev} />}
           <Indicateurs ev={ev} />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-[3] vue:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:vue:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3"><Frise el={el} /><ATraiter ev={ev} /></div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-[3] vue:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:vue:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3"><Frise el={el} />{vue && <ATraiter ev={ev} />}</div>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-[2] vue:grid-cols-[1.25fr_1fr_1.1fr] vue:grid-rows-[minmax(0,1fr)] vue:gap-3"><Journal ev={ev} /><Chambres el={el} ev={ev} /><Raisons ev={ev} /></div>
         </>
       )}

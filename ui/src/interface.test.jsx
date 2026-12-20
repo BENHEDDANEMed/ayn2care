@@ -20,6 +20,7 @@ describe("Textes", () => {
   it("retire le préfixe et montre une raison inconnue telle quelle", () => {
     expect(phrase("alerte du modèle annulée : la personne s'est relevée")).toBe("La personne s'est relevée. Pas d'alerte.");
     expect(phrase("raison nouvelle")).toBe("raison nouvelle");
+    expect(phrase("allongée en hauteur moyenne, premier regard très sûr")).toMatch(/^Descente brusque/); // ancienne règle B2
   });
   it("répond aux trois questions", () => {
     const a = { verdict: "chute", debut_s: 5, explication: ["au sol, immobile"], chambre: "12" };
@@ -144,6 +145,37 @@ describe("Écrans", () => {
     fireEvent.click(await screen.findByText("J'y vais"));
     expect(await screen.findByText("Déjà prise en charge par Sami.")).toBeInTheDocument();
   });
+  it("nomme la chambre sur les deux actions, et la page dans l'onglet", async () => {
+    servir([ev(7, { alerte_le: Date.now() / 1000, chambre: "12" })]);
+    ouvrir("/alertes");
+    expect(await screen.findByRole("button", { name: "J'y vais, Chambre 12" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Voir la scène, Chambre 12" })).toBeInTheDocument();
+    expect(document.title).toBe("Alertes · AYN² Care");
+  });
+  it("remonte en haut et déplace le focus quand on change de page", async () => {
+    window.scrollTo.mockClear();
+    servir([ev(7, { alerte_le: Date.now() / 1000, chambre: "12" })]);
+    ouvrir("/alertes");
+    const lien = await screen.findByText("Voir la scène");
+    expect(window.scrollTo).not.toHaveBeenCalled();
+    fireEvent.click(lien);
+    await waitFor(() => expect(window.scrollTo).toHaveBeenCalledWith(0, 0));
+    expect(screen.getByRole("main")).toHaveFocus();
+  });
+  it("met les alertes avant les indicateurs quand la page défile", async () => {
+    servir([ev(7, { alerte_le: Date.now() / 1000 })]);
+    ouvrir("/");
+    const action = await screen.findByText("J'y vais");
+    expect(action.compareDocumentPosition(screen.getByText("Descentes annulées")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("efface l'erreur de fichier quand on passe à un scénario", async () => {
+    servir([]);
+    const { container } = ouvrir("/analyser");
+    fireEvent.change(container.querySelector("input[type=file]"), { target: { files: [new File(["x"], "notes.txt")] } });
+    expect(screen.getByText(/Format refusé/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Un scénario préparé"));
+    expect(screen.queryByText(/Format refusé/)).toBeNull();
+  });
   it("signale une API arrêtée en français", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     ouvrir("/");
@@ -166,5 +198,24 @@ describe("Clé d'accès", () => {
     fireEvent.click(screen.getByRole("button", { name: "Valider" }));
     await waitFor(() => expect(screen.queryByLabelText("Clé d'accès")).toBeNull());
     expect(appels).toContain("une-cle-de-test-assez-longue");
+  });
+  it("dit que la clé est fausse, puis relit le résultat et le délai d'escalade après la bonne clé", async () => {
+    const corps = { "/api/v1/settings": { delai_escalade_s: 60 }, "/api/v1/events": [ev(7, { alerte_le: Date.now() / 1000 + 30 })],
+      "/api/v1/analyses/x": { analysis_id: "x", etat: "erreur", titre: "Essai protégé", erreur: "" } };
+    vi.stubGlobal("fetch", vi.fn(async (url, options = {}) => {
+      const ok = options.headers?.["X-Cle-API"] === "bonne";
+      return { ok, status: ok ? 200 : 401, json: async () => (ok ? corps[url] ?? [] : { detail: "clé refusée" }) };
+    }));
+    render(<MemoryRouter initialEntries={["/analyses/x"]}><App /></MemoryRouter>);
+    const saisir = (v) => {
+      fireEvent.change(screen.getByLabelText("Clé d'accès"), { target: { value: v } });
+      fireEvent.click(screen.getByRole("button", { name: "Valider" }));
+    };
+    await screen.findByLabelText("Clé d'accès");
+    saisir("fausse");
+    expect(await screen.findByText("Clé d'accès incorrecte.")).toBeInTheDocument();
+    saisir("bonne");
+    expect(await screen.findByText(/Escalade dans/)).toBeInTheDocument();
+    expect(await screen.findByText("Essai protégé", {}, { timeout: 4000 })).toBeInTheDocument();
   });
 });

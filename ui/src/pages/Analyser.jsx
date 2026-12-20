@@ -58,7 +58,7 @@ export default function Analyser() {
       <Titre titre="Analyser une vidéo" sousTitre="Le modèle regarde la descente, puis les règles vérifient comment elle se termine." />
       <Carte>
         <form className="grid gap-5 vue:gap-4" onSubmit={soumettre}>
-          <div><Segment nom="Que voulez-vous analyser ?" options={{ fichier: "Mon fichier", scenario: "Un scénario préparé" }} valeur={source} onChange={setSource} /></div>
+          <div><Segment nom="Que voulez-vous analyser ?" options={{ fichier: "Mon fichier", scenario: "Un scénario préparé" }} valeur={source} onChange={(v) => { setSource(v); setErreur(null); }} /></div>
           {source === "fichier" ? (
             <div>
               <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choisir(e.dataTransfer.files[0]); }}
@@ -76,7 +76,7 @@ export default function Analyser() {
               {scenarios?.length === 0 && <Panne>Scénarios absents. Lancez <code>python ui/demo/scenarios.py</code>, puis rechargez la page.</Panne>}
               <div className="grid gap-3 sm:grid-cols-2 vue:grid-cols-5">
                 {scenarios?.map((s) => (
-                  <label key={s.cle} className={`cursor-pointer rounded-2xl p-4 has-focus-visible:outline-3 ${scenario?.cle === s.cle ? "bg-sapin text-white" : "bg-piste hover:bg-[#e4e8da]"}`}>
+                  <label key={s.cle} className={`cursor-pointer rounded-2xl p-4 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-encre ${scenario?.cle === s.cle ? "bg-sapin text-white" : "bg-piste hover:bg-[#e4e8da]"}`}>
                     <input type="radio" name="scenario" className="sr-only" checked={scenario?.cle === s.cle} onChange={() => setScenario(s)} />
                     <b className="block">{s.nom}</b><span className={scenario?.cle === s.cle ? "text-brume" : "text-gris"}>{s.montre}</span>
                   </label>

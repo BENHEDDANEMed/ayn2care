@@ -115,8 +115,9 @@ class Store:
         return bool(n)
 
     def qualifier(self, id_, verdict, commentaire):
+        """Sans commentaire, celui déjà écrit est gardé."""
         with self.cx() as c:
-            c.execute('UPDATE evenements SET verdict_soignant=?, commentaire=? WHERE id=?', (verdict, commentaire, id_))
+            c.execute('UPDATE evenements SET verdict_soignant=?, commentaire=COALESCE(?, commentaire) WHERE id=?', (verdict, commentaire, id_))
 
     def escalader(self, delai_s, maintenant):
         """Alertes sans accusé depuis `delai_s` -> escaladées (une seule fois). Renvoie leurs identifiants."""

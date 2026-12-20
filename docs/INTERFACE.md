@@ -34,7 +34,7 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 | `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Lecteur` (vidéo, squelette, courbe), `Soignant`, `ui` (cartes, pastilles) |
 | `src/pages/` | `Poste` (accueil), `Analyser`, `Resultat`, `Alertes` |
 | `demo/scenarios.py` | Cinq squelettes synthétiques, écrits dans `public/demo/` (non versionné) |
-| `Dockerfile`, `nginx/` | Image de production : fichiers statiques et relais `/api` (non testée) |
+| `Dockerfile`, `nginx/` | Image de production : fichiers statiques et relais `/api` (voir [DOCKER.md](DOCKER.md)) |
 
 ## Pourquoi ces choix
 
@@ -52,4 +52,4 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 
 ## Reste à faire
 
-Atlas des erreurs, Réglages, page « Comprendre le projet », authentification (B8).
+Atlas des erreurs, Réglages, page « Comprendre le projet ». La clé d'accès (B8) est en place ; les comptes individuels ne sont pas faits.

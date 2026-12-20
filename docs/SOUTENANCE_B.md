@@ -50,7 +50,7 @@ flowchart LR
    Il enlève 11 points de vidéos touchées pour 2,8 points de rappel. Monter le seuil jusqu'au même niveau de fausses alarmes coûterait 14 points de rappel de plus.
 
 7. **Avez-vous réglé votre système sur vos données de test ?**
-   En partie. Chaque scène est notée par un modèle qui ne l'a pas vue. Mais nous avons imaginé la règle du second regard en voyant ces vidéos. Il faudrait une base nouvelle pour confirmer.
+   En partie. Chaque scène est notée par un modèle qui ne l'a pas vue. Mais nous avons imaginé la règle du second regard en voyant ces vidéos. Le GRU a aussi été choisi sur cette validation croisée : le score peut être un peu optimiste. Il faudrait une base nouvelle pour confirmer.
 
 8. **Quelles chutes manquez-vous ?**
    Celles qu'on voit mal. Si le bassin est visible, le rappel est de 95 % ; sinon 82 %. Le réseau se tait sur une chute bien visible moins d'une fois sur 118.

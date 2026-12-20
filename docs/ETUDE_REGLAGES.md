@@ -18,14 +18,16 @@ Exécutée sur Kaggle (GPU T4) le 20/12/2026 : 310 entraînements de sélection,
 
 | Réglage | Notre valeur | Essayé | Ce que montrent les essais |
 |---|---|---|---|
-| Augmentation (miroir, échelle, bruit) | oui | non | **Utile** : sans elle, moins bon dans les 5 scènes |
-| Poids des classes | racine de l'inverse | aucun, inverse | Inverse complet : moins bon dans les 5 scènes. Aucun : pareil |
+| Augmentation (miroir, échelle, bruit) | oui | non | **Utile** : sans elle, AP - 0,04 en moyenne, écart supérieur à 0,02 dans 3 scènes sur 5 |
+| Poids des classes | racine de l'inverse | aucun, inverse | Inverse complet : AP - 0,06 en moyenne, selon la scène. Aucun : pareil |
 | Modèle séquentiel | GRU | régression logistique sur les points bruts | GRU meilleur en moyenne (AP - 0,06 pour la régression), pas dans toutes les scènes |
 | Choix de l'époque | meilleur F1 | meilleur AP, dernière époque | Plutôt mieux que les deux autres, selon la scène |
 | Classes | 6 | 2 | 6 plutôt mieux, selon la scène |
 | Époques | 40 | 80 | 80 n'apporte rien (§3) |
 | Taille, couches, dropout, pas, régularisation | 128, 2, 0,3, 0,001, 0,01 | 2 ou 3 valeurs chacun | Différences de l'ordre du bruit |
 | Taille des lots | 64 | 32, 128 | 32 : pareil. 128 : un peu moins bon |
+| Résumé de la séquence | moyenne | max, attention | Attention : AP + 0,05 en moyenne, mieux dans 4 scènes sur 5, moins bon dans une. Max : pareil |
+| Confiance des points | oui | non | Différence de l'ordre du bruit |
 | Vitesse des points | oui | non | **Non confirmé** : AP + 0,03 sans elle, AUC - 0,006 |
 | Architecture | GRU | LSTM, TCN, Transformer | LSTM : pareil. Transformer et TCN : AP + 0,07 à 0,08 en moyenne, mais moins bons dans au moins une scène |
 

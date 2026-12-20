@@ -102,7 +102,8 @@ def analyser_squelette(sk, fps, size=None, detecteur=None, reglages=Reglages()):
         centre = np.array([c for _, _, c in fen])
         X = np.stack([x for _, x, _ in fen])
         P = np.concatenate([detecteur.predict_proba(X[i:i + LOT]) for i in range(0, len(X), LOT)])
-        t_centre, t_dispo = centre / fps, debut / fps + WIN_S
+        # au plus l'instant de la dernière image : sinon le second regard s'arrête avant de lire la dernière fenêtre
+        t_centre, t_dispo = centre / fps, np.minimum(debut / fps + WIN_S, (len(complet) - 1) / fps)
         evenements = decider(P, t_centre, t_dispo, complet, fps, size, reglages)
         for e in evenements:                                    # retour au temps du clip envoyé
             e.update({k: round(max(0.0, e[k] - avance), 2) for k in ('debut_s', 'fin_s', 't_alerte_s')})

@@ -10,7 +10,7 @@ export function useHauteur() {
   const [rem, setRem] = useState(null);
   useLayoutEffect(() => {
     if (!ref.current || !window.ResizeObserver || !window.matchMedia) return undefined;
-    const vue = window.matchMedia("(min-width: 1024px) and (min-height: 600px)");
+    const vue = window.matchMedia(VUE);
     const mesurer = () => setRem(vue.matches ? ref.current.clientHeight / parseFloat(getComputedStyle(document.documentElement).fontSize) : null);
     const observateur = new ResizeObserver(mesurer);
     observateur.observe(ref.current);
@@ -18,6 +18,19 @@ export function useHauteur() {
     return () => { observateur.disconnect(); vue.removeEventListener("change", mesurer); };
   }, []);
   return [ref, rem];
+}
+const VUE = "(min-width: 1024px) and (min-height: 600px)";
+/** Vrai quand tout tient sur un écran (vue unique), faux quand la page défile (téléphone). */
+export function useVueUnique() {
+  const [vue, setVue] = useState(() => window.matchMedia?.(VUE).matches ?? false);
+  useEffect(() => {
+    const m = window.matchMedia?.(VUE);
+    if (!m) return undefined;
+    const lire = () => setVue(m.matches);
+    m.addEventListener("change", lire);
+    return () => m.removeEventListener("change", lire);
+  }, []);
+  return vue;
 }
 /** Nombre de lignes de `taille` rem qui tiennent ; `defaut` quand la page défile. */
 export const places = (rem, taille, defaut) => (rem === null ? defaut : Math.max(1, Math.floor(rem / taille)));
@@ -79,7 +92,7 @@ export function Segment({ options, valeur, onChange, nom }) {
     <div className="segment" role="group" aria-label={nom}>
       {Object.entries(options).map(([v, t]) => (
         <button key={v} type="button" aria-pressed={valeur === v} onClick={() => onChange(v)}>
-          {valeur === v && <motion.span layoutId={`seg-${nom}`} className="absolute inset-0 rounded-full bg-white shadow-sm" />}
+          {valeur === v && <span className="absolute inset-0 rounded-full bg-white shadow-sm" />}
           <span className="relative">{t}</span>
         </button>
       ))}

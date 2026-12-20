@@ -5,9 +5,9 @@ Statut : informations issues de recherches web. Les points marqués **[à vérif
 ## Vue d'ensemble
 | Base | Contenu | Caméras / modalités | Rôle dans le projet |
 |---|---|---|---|
-| UP-Fall | 17 sujets, 11 activités (5 chutes + 6 activités quotidiennes), 3 répétitions chacune | 2 caméras synchronisées 640×480 à 18 fps, plus capteurs portés, ambiants et EEG | Entraînement principal |
+| UP-Fall | 17 sujets, 11 activités (5 chutes + 6 activités quotidiennes), 3 répétitions chacune | 2 caméras synchronisées 640×480 à 18 fps, plus capteurs portés, ambiants et EEG | Prévu pour l'entraînement, non utilisé (indisponible) |
 | UR Fall (URFD) | 70 séquences : 30 chutes, 40 activités quotidiennes | 2 Kinect (chutes), 1 Kinect (activités), accéléromètres ; RGB, profondeur, squelettes | Activités « s'allonger », « se pencher » |
-| Le2i | ≈ 191 vidéos, 4 scènes (maison, café, bureau, salle de cours) | RGB, 320×240 | Test inter-scène, jamais vu à l'entraînement |
+| Le2i | ≈ 191 vidéos, 4 scènes (maison, café, bureau, salle de cours) | RGB, 320×240 | Entraînement et test entre scènes |
 
 ## UP-Fall
 - **Sujets :** 17 adultes sains, 18-24 ans ; 5 scénarios de chute (avant sur les mains, avant sur les genoux, arrière, côté, dans une chaise vide) et 6 activités (marche, debout, ramasser un objet, assis, saut, allongé).
@@ -30,7 +30,10 @@ Statut : informations issues de recherches web. Les points marqués **[à vérif
 - **Citation exigée :** Charfi, Mitéran, Dubois, Atri, Tourki, *Journal of Electronic Imaging*, 22(4), 2013.
 - **Alternative :** OmniFall (Hugging Face) fournit des labels unifiés pour Le2i et d'autres bases.
 
-## À faire ensuite (A2)
+## À faire ensuite (A2), liste du 15/12/2026
+
+Suite donnée : UP-Fall n'a pas été utilisé, les étiquettes sont dans `configs/labels_map.yaml` (voir [RAPPORT_A_donnees.md](RAPPORT_A_donnees.md)).
+
 1. Télécharger chaque base (UP-Fall d'abord à localiser) et compter réellement les vidéos et annotations.
 2. Remplir la table de correspondance vers les six classes (`labels_map.yaml`).
 3. Les deux copies Kaggle ont une licence « Unknown » : les utiliser comme entrée de notebook, sans les republier.

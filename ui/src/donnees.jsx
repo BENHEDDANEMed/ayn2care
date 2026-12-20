@@ -21,9 +21,11 @@ export function FournisseurDonnees({ children }) {
       setDonnees((v) => (JSON.stringify(v) === JSON.stringify(neuf) ? v : neuf));
       setPanne(null);
       setCleRequise(false);
+      return null;
     } catch (e) {
       setCleRequise(e.code === 401);
       setPanne(e.code === 401 ? null : e.message);
+      return e.code;
     }
   }, []);
 
@@ -34,8 +36,8 @@ export function FournisseurDonnees({ children }) {
   }, [actualiser]);
 
   useEffect(() => {
-    if (!panne && delaiEscalade === null) api.reglages().then((r) => setDelai(r.delai_escalade_s)).catch(() => {});
-  }, [panne, delaiEscalade]);
+    if (!panne && !cleRequise && delaiEscalade === null) api.reglages().then((r) => setDelai(r.delai_escalade_s)).catch(() => {});
+  }, [panne, cleRequise, delaiEscalade]);
 
   useEffect(() => {
     if (!message) return undefined;

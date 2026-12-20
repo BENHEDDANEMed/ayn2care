@@ -61,6 +61,14 @@ def test_analyser_garde_le_squelette_de_la_chute():
     finally: pose.extract_video = avant
     assert res['resume']['verdict'] == 'chute' and brut['sk'] is r
 
+def test_chute_dans_la_derniere_fenetre_quelle_que_soit_la_longueur():
+    class FinSeulement:
+        version, sha256 = 'test', None
+        def predict_proba(self, X): P = np.full((len(X), 6), .02); P[-1, 0] = .9; return P
+    for n in (60, 61, 62, 68, 69, 70):              # 61 et 69 : la dernière fenêtre finit exactement sur la dernière image
+        r = analyser_squelette(scene(CHUTE)[60:60 + n], FPS, None, FinSeulement())
+        assert r['resume']['verdict'] == 'chute', n
+
 if __name__ == '__main__':
     ko = 0
     for n, f in list(globals().items()):

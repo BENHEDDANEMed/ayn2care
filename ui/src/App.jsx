@@ -1,3 +1,4 @@
+import { MotionConfig } from "framer-motion";
 import { Navigate, Route, Routes } from "react-router-dom";
 import Cadre from "./composants/Cadre.jsx";
 import { FournisseurDonnees } from "./donnees.jsx";
@@ -8,6 +9,7 @@ import Resultat from "./pages/Resultat.jsx";
 
 export default function App() {
   return (
+    <MotionConfig reducedMotion="user">
     <FournisseurDonnees>
       <Cadre>
         <Routes>
@@ -19,5 +21,6 @@ export default function App() {
         </Routes>
       </Cadre>
     </FournisseurDonnees>
+    </MotionConfig>
   );
 }

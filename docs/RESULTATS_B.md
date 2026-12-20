@@ -16,6 +16,8 @@ Contrôle : les fenêtres recalculées tombent exactement aux mêmes instants qu
 
 Le rapport A annonce environ 95 % et 65/h : il compte 110 vidéos, pas 118 chutes, et d'autres règles d'alarme. Les deux séries ne se comparent pas directement. Six chutes d'UR Fall n'ont aucune fenêtre : l'application les retrouve maintenant en complétant les clips courts (`B3_erreurs.md`, §2).
 
+**Dates de chute.** Ces chiffres utilisent les dates estimées d'UR Fall. Avec les dates officielles, à 0,5, le rappel ne change pas mais le rappel à ± 1 s passe de 82,8 % à 80,2 % ([UR_dates_officielles.md](UR_dates_officielles.md)).
+
 ## 2. Second regard (B2)
 `python scripts/compare_decision.py data/processed/oof_seeds_nano_vit.npz data/processed/events.csv data/processed/skeletons`
 
