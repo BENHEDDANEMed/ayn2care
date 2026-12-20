@@ -43,4 +43,21 @@ son SHA-256 est renvoyé par `/v1/model`.
   sur les prédictions hors-pli. Choisit le meilleur rappel qui tient le budget. Sans ce fichier, le seuil reste 0,5 et
   `/v1/settings` le dit.
 - **Analyse en tâche de fond** : l'envoi répond tout de suite (202) ; l'interface interroge l'état.
-- **Non fait ici** : authentification et rôles (B8), flux caméra en direct (P2).
+- **Non fait ici** : comptes et rôles, flux caméra en direct (P2).
+
+## Accès (B8)
+
+- **Avec `AYN2_CLE`** (16 caractères au moins) : toutes les routes exigent l'en-tête `X-Cle-API`, sauf `/health` et la
+  documentation. Le WebSocket aussi (refus : code 1008) ; un navigateur ne peut pas ajouter d'en-tête à un WebSocket,
+  l'interface n'en utilise pas. L'interface demande la clé et la garde pour l'onglet.
+- **Sans `AYN2_CLE`** : seule la machine locale est acceptée. Derrière un relais installé sur la même machine, toutes
+  les demandes paraissent locales : définir la clé dès que l'interface est accessible à d'autres.
+- **Docker** : le relais nginx n'est pas « local » pour l'API, `AYN2_CLE` y est donc obligatoire.
+- **Limites** : une seule clé partagée (on ne sait pas qui agit), pas de limite de tentatives, pas de chiffrement :
+  hors de la machine locale, ajouter HTTPS devant le relais.
+
+Générer une clé :
+
+```powershell
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```

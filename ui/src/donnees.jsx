@@ -8,6 +8,7 @@ const VIDE = { evenements: null, analyses: [], sante: null };
 export function FournisseurDonnees({ children }) {
   const [donnees, setDonnees] = useState(VIDE);
   const [panne, setPanne] = useState(null);
+  const [cleRequise, setCleRequise] = useState(false);
   const [delaiEscalade, setDelai] = useState(null);
   const [message, setMessage] = useState(null);
   const [soignant, setSoignant] = useState(() => sessionStorage.getItem("soignant") ?? "");
@@ -19,8 +20,10 @@ export function FournisseurDonnees({ children }) {
       // rien de nouveau : on garde l'ancien objet, React ne redessine pas
       setDonnees((v) => (JSON.stringify(v) === JSON.stringify(neuf) ? v : neuf));
       setPanne(null);
+      setCleRequise(false);
     } catch (e) {
-      setPanne(e.message);
+      setCleRequise(e.code === 401);
+      setPanne(e.code === 401 ? null : e.message);
     }
   }, []);
 
@@ -54,8 +57,8 @@ export function FournisseurDonnees({ children }) {
     await actualiser();
   }, [soignant, actualiser]);
 
-  const valeur = useMemo(() => ({ ...donnees, panne, delaiEscalade, message, setMessage, soignant, setSoignant, actualiser, prendreEnCharge }),
-    [donnees, panne, delaiEscalade, message, soignant, actualiser, prendreEnCharge]);
+  const valeur = useMemo(() => ({ ...donnees, panne, cleRequise, delaiEscalade, message, setMessage, soignant, setSoignant, actualiser, prendreEnCharge }),
+    [donnees, panne, cleRequise, delaiEscalade, message, soignant, actualiser, prendreEnCharge]);
   return <Contexte.Provider value={valeur}>{children}</Contexte.Provider>;
 }
 
