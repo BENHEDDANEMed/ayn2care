@@ -6,6 +6,7 @@ import { envoyer } from "../api.js";
 import { Titre } from "../composants/Cadre.jsx";
 import { Carte, Panne, Segment } from "../composants/ui.jsx";
 import { useDonnees } from "../donnees.jsx";
+import { garderVideo } from "../lecture.js";
 
 const FORMATS = ".mp4,.avi,.mov,.mkv,.npz";
 const TAILLE_MAX = 300 * 1024 * 1024; // même limite que l'API : on prévient avant un envoi inutile
@@ -42,6 +43,7 @@ export default function Analyser() {
       const demo = source === "scenario";
       const contenu = demo ? await (await fetch(`/demo/${scenario.cle}.npz`)).blob() : fichier;
       const id = await envoyer(contenu, demo ? `${scenario.cle}.npz` : fichier.name, chambre.trim(), titre.trim() || (demo ? scenario.nom : ""));
+      if (!demo && !fichier.name.toLowerCase().endsWith(".npz")) garderVideo(id, fichier);
       actualiser();
       naviguer(`/analyses/${id}`);
     } catch (err) {

@@ -39,6 +39,7 @@ export const reglages = () => appeler("/v1/settings");
 export const analyses = () => appeler("/v1/analyses");
 export const analyse = (id) => appeler(`/v1/analyses/${id}`);
 export const chronologie = (id) => appeler(`/v1/analyses/${id}/timeline`);
+export const squelette = (id) => appeler(`/v1/analyses/${id}/squelette`, {}, 30000);
 export const evenements = () => appeler("/v1/events");
 export const accuser = (id, par) => appeler(`/v1/events/${id}/ack`, enJson({ par }));
 export const qualifier = (id, verdict, commentaire) =>
