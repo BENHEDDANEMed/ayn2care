@@ -2,14 +2,15 @@
 (s'allonger, s'asseoir, se pencher), à partir des prédictions hors-pli (chaque vidéo prédite par un modèle qui n'a pas vu sa scène).
 Compare aux vidéos calmes (classe 'autre' seule). Ne couvre PAS la prière : cas non testé.
 Usage : python scripts/stress_substitution.py [data/processed/oof_seeds_nano_vit.npz] [GRU|Transformer]"""
-import sys, re, numpy as np
+import sys, re, csv, numpy as np
 sys.path.insert(0, __file__.rsplit('scripts', 1)[0] + 'scripts')
 from postprocess import video_stats
 path = next((a for a in sys.argv[1:] if a.endswith('.npz')), 'data/processed/oof_seeds_nano_vit.npz'); arch = next((a for a in sys.argv[1:] if not a.endswith('.npz')), 'GRU')
 d = np.load(path, allow_pickle=True); S, y, g, cf = d[arch], d['y'], d['group'], d['cf']; NAMES = ['chute', 'après-chute', 'assis', 'pencher', 'allongé', 'autre']
 vids = {v: np.where(g == v)[0] for v in np.unique(g)}
-# vidéos sans chute : aucune fenêtre 'chute' ET pas une vidéo de chute d'UR Fall (8 chutes d'UR sont écartées de l'étiquetage : elles ne doivent pas compter comme fausses alarmes)
-nofall = {v: i for v, i in vids.items() if not (y[i] == 0).any() and not re.search(r'_fall_\d+', v) and not (y[i] == 1).any()}
+# vidéos sans chute : absentes de events.csv (une vidéo de chute peut n'avoir aucune fenêtre 'chute') et pas une chute non datée d'UR Fall
+with open('data/processed/events.csv', newline='', encoding='utf-8') as f: chutes = {r['video_id'] for r in csv.DictReader(f)}      # sortie d'A4b, non versionnée
+nofall = {v: i for v, i in vids.items() if v not in chutes and not re.search(r'_fall_\d+', v)}
 def kind(i):
     c = np.bincount(y[i], minlength=6); low = [k for k in (4, 2, 3) if c[k]]
     return 'calme' if not low else NAMES[max(low, key=lambda k: c[k])]
