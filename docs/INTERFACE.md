@@ -30,7 +30,8 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 | `src/donnees.jsx` | Données communes, relues toutes les 2 s ; « J'y vais » ; nom du soignant |
 | `src/textes.js` | Raisons techniques → phrases simples, nombres en français |
 | `src/nuit.js` | Calculs d'affichage du Poste de nuit (fonctions pures) |
-| `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Soignant`, `ui` (cartes, pastilles) |
+| `src/lecture.js` | Calculs du lecteur (points visibles, étape connue à l'instant t) et vidéo gardée dans l'onglet |
+| `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Lecteur` (vidéo, squelette, courbe), `Soignant`, `ui` (cartes, pastilles) |
 | `src/pages/` | `Poste` (accueil), `Analyser`, `Resultat`, `Alertes` |
 | `demo/scenarios.py` | Cinq squelettes synthétiques, écrits dans `public/demo/` (non versionné) |
 | `Dockerfile`, `nginx/` | Image de production : fichiers statiques et relais `/api` (non testée) |
@@ -43,10 +44,12 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 - **L'interface ne décide rien** : verdict, seuil et escalade viennent de l'API. Elle traduit et met en forme.
 - **Pas de faux chiffre** : donnée absente = « pas encore disponible » ; une mini-courbe n'apparaît qu'à partir de deux valeurs réelles.
 - **Courbe P(chute) en traits droits** : un lissage inventerait des valeurs entre deux fenêtres.
+- **Lecteur : on ne montre que ce que le système savait** : une fenêtre centrée sur 4 s n'est connue qu'à 5,5 s (`t_dispo`), son point apparaît donc à 5,5 s. On voit ainsi pourquoi l'alerte arrive après la chute. Au repos, le résultat complet est affiché, à l'instant de la décision.
+- **Lecteur : la vidéo donne l'heure** quand elle est là, le squelette et la courbe la suivent. Elle est relue depuis le disque de l'utilisateur et perdue au rechargement ; le serveur l'a déjà effacée. Les navigateurs ne lisent pas tous les `.avi` : squelette seul, avec un message. Clavier : espace pour lire, flèches pour ± 0,5 s.
 - **Blocs réunis dans la frise** : si deux analyses d'une chambre se touchent, on garde l'état le plus urgent et on écrit le nombre. L'heure n'est jamais décalée.
 - **« Résultat à vérifier » sous 60 % d'images avec une personne visible** : choix d'affichage (`COUVERTURE_FAIBLE`), pas une mesure.
 - **Couleur toujours doublée d'un mot**, police embarquée (Plus Jakarta Sans, licence OFL) : l'interface marche sans Internet.
 
 ## Reste à faire
 
-Lecteur synchronisé (squelette, vidéo, courbe), Atlas des erreurs, Réglages, page « Comprendre le projet », authentification (B8).
+Atlas des erreurs, Réglages, page « Comprendre le projet », authentification (B8).

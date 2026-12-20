@@ -67,6 +67,18 @@ def test_sortie_de_piece_debout_sans_alerte():
 def test_une_seule_alerte_tant_que_la_personne_reste_au_sol():
     assert statuts(jouer(scene(CHUTE), [(4.5, 6.5, .9), (9, 10, .9), (12, 13, .9)])) == ['confirme']
 
+def test_descente_peu_visible_une_seule_alerte():
+    """Cas signalé par Mohamed (Coffee_room_01, vidéo 1) : tronc à 75°, descente mesurée de 0,45 seulement."""
+    e, = jouer(scene(DEBOUT + [(5.7, .45, 75), (16, .45, 75)]), [(4.5, 6.5, 1.0), (8.5, 10, .95)]); assert e['statut'] == 'confirme'
+
+def test_clip_reel_coffee_room_01_video_1():
+    """Même cas sur le vrai squelette. Données et modèle hors git : sans eux, le test est sauté."""
+    f, m = ROOT / 'data/processed/skeletons/le2i_Coffee_room_01_video_1_.npz', ROOT / 'models/model.onnx'
+    if not (f.exists() and m.exists()): print('SAUTE (données ou modèle absents)'); return
+    from src.pipeline import analyser_squelette, charger_detecteur
+    with np.load(f) as d: r = analyser_squelette(d['sk'], float(d['fps']), tuple(d['size']), charger_detecteur(m))
+    assert r['resume']['verdict'] == 'chute' and abs(r['resume']['debut_s'] - 48 / 25) <= 1 and len(r['evenements']) == 1
+
 def test_calme_et_vide():
     assert jouer(scene([(0, 0, 0), (16, 0, 0)])) == [] and jouer(np.full((90, 17, 3), np.nan, np.float32)) == []
     assert decider(np.zeros((0, 6)), np.zeros(0), np.zeros(0), np.zeros((0, 17, 3)), FPS, (320, 240)) == []

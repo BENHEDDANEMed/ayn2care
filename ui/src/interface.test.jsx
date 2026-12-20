@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
+import { cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
 import { duree, erreurAnalyse, lieu, parUrgence, phrase, secondes, troisReponses } from "./textes.js";
 
@@ -61,6 +62,48 @@ describe("Poste de nuit", () => {
     const el = elements(e, [{ id: "a5", cree_le: 1, chambre: "7", etat: "termine" }]);
     expect(chambres(el, e).map((c) => [c.nom, c.etat])).toEqual([["4", "alerte"], ["5", "constat"], ["7", "calme"], ["12", "calme"]]);
     expect(parRaison(e).map((r) => [r.nom, r.total, r.confirme])).toEqual([["Au sol", 4, true], ["Relevée", 1, false]]);
+  });
+});
+
+describe("Lecteur", () => {
+  const f = (t, chute) => ({ t, t_dispo: t + 1.5, probas: { chute } });
+  const chrono = { courbe: [f(2, 0), f(4, 0.9), f(4.5, 0.9), f(5, 0.2)], evenements: [ev(1, { debut_s: 4, fin_s: 4.5, t_alerte_s: 7 })] };
+  const a = (c, t) => etape(c, 0.5, t).texte;
+  it("ne montre une étape qu'au moment où le système la connaît", () => {
+    // la fenêtre centrée sur 4 s n'est connue qu'à 5,5 s
+    expect([4, 5.4, 5.5, 6, 7].map((t) => a(chrono, t))).toEqual(["Rien à signaler", "Rien à signaler", "Descente suspecte", "Second regard : on vérifie", "Au sol : alerte"]);
+  });
+  it("passe directement à la décision quand le modèle n'a rien vu, et dit quand l'alerte est annulée", () => {
+    expect([6.9, 7].map((t) => a({ ...chrono, courbe: [f(2, 0), f(4, 0.1)] }, t))).toEqual(["Rien à signaler", "Au sol : alerte"]);
+    expect(a({ ...chrono, evenements: [ev(1, { statut: "annule", raison: "la personne s'est relevée", t_alerte_s: 7 })] }, 8)).toBe("Relevée : alerte annulée");
+  });
+  it("laisse vides les points absents ou peu fiables, et reste dans les images existantes", () => {
+    const d = { fps: 2, size: null, points: [[[10, 20, 0.9], [null, null, null]], [[30, 60, 0.1], [50, 60, 1]]] };
+    expect(pose(d, 0)).toEqual([[10, 20], null]);
+    expect(pose(d, 99)).toEqual([null, [50, 60]]);
+    expect(cadre(d)).toEqual([0, 10, 60, 60]);
+    expect(cadre({ ...d, size: [320, 240] })).toEqual([0, 0, 320, 240]);
+  });
+  it("ne rend la vidéo que pour son analyse", () => {
+    garderVideo("a", "fichier");
+    expect([videoDe("a"), videoDe("b")]).toEqual(["fichier", null]);
+  });
+  it("suit le curseur et les flèches du clavier", async () => {
+    const points = Array.from({ length: 20 }, (_, i) => Array.from({ length: 17 }, () => (i < 15 ? [i, 20, 1] : [null, null, null])));
+    const corps = { "/api/v1/analyses/x": { analysis_id: "x", etat: "termine", verdict: "chute", debut_s: 4, explication: ["au sol, immobile"], couverture_squelette: 1, duree_s: 10 },
+      "/api/v1/analyses/x/timeline": { ...chrono, seuil: 0.5, seuil_analyse: 0.5, duree_s: 10 }, "/api/v1/analyses/x/squelette": { fps: 2, size: [320, 240], points } };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => corps[url] ?? [] })));
+    render(<MemoryRouter initialEntries={["/analyses/x"]}><App /></MemoryRouter>);
+    const curseur = await screen.findByLabelText("Instant de la scène");
+    const statut = () => screen.getByRole("status").textContent;
+    expect(statut()).toBe("Au sol : alerte"); // au repos : l'instant de la décision
+    fireEvent.change(curseur, { target: { value: "5.5" } });
+    expect(statut()).toBe("Descente suspecte");
+    fireEvent.keyDown(document.body, { key: "ArrowLeft" });
+    expect(statut()).toBe("Rien à signaler");
+    fireEvent.change(curseur, { target: { value: "9" } });
+    expect(screen.getByText("Squelette perdu")).toBeInTheDocument();
+    cleanup(); vi.unstubAllGlobals();
   });
 });
 

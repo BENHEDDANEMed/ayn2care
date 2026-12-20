@@ -1,11 +1,11 @@
-// Résultat d'une analyse : trois réponses, puis les deux regards, puis la courbe et les détails techniques.
+// Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur et les détails techniques.
 import { Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { analyse as lireAnalyse, chronologie } from "../api.js";
 import { Titre } from "../composants/Cadre.jsx";
-import { Carte, EnTete, InfoBulle, Panne, Pastille } from "../composants/ui.jsx";
+import Lecteur from "../composants/Lecteur.jsx";
+import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
 import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, secondes, troisReponses } from "../textes.js";
 
@@ -31,7 +31,7 @@ function Attente({ debut }) {
 function DeuxRegards({ chrono, seuil }) {
   const p = chrono.courbe.length ? Math.max(...chrono.courbe.map((c) => c.probas.chute)) : null;
   return (
-    <div className="grid gap-4 md:max-vue:grid-cols-2 vue:gap-3">
+    <div className="grid gap-4 md:pile:grid-cols-2 vue:gap-3">
       <Carte index={1}>
         <EnTete titre={<span className="flex items-center gap-2"><Eye className="size-5" aria-hidden />Premier regard : le modèle</span>} />
         {p === null ? <p className="mt-3">Vidéo trop courte ou personne trop peu visible : le modèle n'a rien pu analyser.</p> : (
@@ -57,33 +57,6 @@ function DeuxRegards({ chrono, seuil }) {
   );
 }
 
-/** Traits droits entre les points réels : pas de lissage, donc rien d'inventé entre deux fenêtres. */
-function CourbeChute({ chrono, seuil }) {
-  return (
-    <Carte index={3} className="carte flex min-w-0 flex-col">
-      <EnTete titre="Ce que le modèle a vu, seconde par seconde" sousTitre="P(chute) par fenêtre · zone colorée : la descente · trait : la décision" />
-      <div className="mt-3 h-72 vue:h-auto vue:min-h-44 vue:flex-1" role="img" aria-label={`Probabilité de chute pendant la vidéo, seuil ${pourcent(seuil)}`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={chrono.courbe.map((c) => ({ t: c.t, p: c.probas.chute }))} margin={{ top: 22, right: 20, left: 0, bottom: 4 }}>
-            <CartesianGrid vertical={false} stroke="#e6e9de" />
-            {chrono.evenements.map((e) => (
-              // une descente d'une seule fenêtre reste visible
-              <ReferenceArea key={`z${e.id}`} x1={e.debut_s} x2={Math.max(e.fin_s, e.debut_s + 0.3)} fill={e.statut === "annule" ? "#b6a8fc" : "#c5f037"} fillOpacity={0.5} />))}
-            <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, 0)} s`} tickCount={9} axisLine={false} tickLine={false} />
-            <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={pourcent} axisLine={false} tickLine={false} />
-            <ReferenceLine y={seuil} stroke="#5c655f" strokeDasharray="6 5" label={{ value: `seuil ${pourcent(seuil)}`, position: "insideBottomRight", fill: "#5c655f", fontSize: 14 }} />
-            {chrono.evenements.map((e) => (
-              <ReferenceLine key={`d${e.id}`} x={e.t_alerte_s} stroke="#0d392a" strokeWidth={2}
-                label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
-            <Tooltip content={<InfoBulle rendu={(c) => <>{secondes(c.t)} · P(chute) <b>{pourcent(c.p)}</b></>} />} />
-            <Line dataKey="p" type="linear" stroke="#0d392a" strokeWidth={3} dot={{ r: 3.5, fill: "#0d392a" }} isAnimationActive={false} />
-          </LineChart>
-        </ResponsiveContainer>
-      </div>
-    </Carte>
-  );
-}
-
 function Details({ a, chrono }) {
   const absent = "pas encore disponible";
   const lignes = [
@@ -102,7 +75,7 @@ function Details({ a, chrono }) {
   );
 }
 
-function Contenu({ a, chrono }) {
+function Contenu({ id, a, chrono }) {
   const seuil = chrono.seuil_analyse ?? chrono.seuil; // le seuil qui a servi, même s'il a changé depuis
   const questions = ["Que s'est-il passé ?", "Qu'est-ce que cela veut dire ?", "Que faire ?"];
   return (
@@ -113,9 +86,9 @@ function Contenu({ a, chrono }) {
           {troisReponses(a, chrono.evenements).map((r, i) => <div key={i}><dt className="text-brume">{questions[i]}</dt><dd className="mt-1 text-[1.4rem] leading-snug vue:text-[1.25rem] font-bold tracking-tight">{r}</dd></div>)}
         </dl>
       </Carte>
-      <div className={`grid grid-cols-[minmax(0,1fr)] gap-4 vue:flex-1 vue:gap-3 ${chrono.courbe.length ? "vue:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]" : ""}`}>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-80 vue:flex-1 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.4fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
         <DeuxRegards chrono={chrono} seuil={seuil} />
-        {chrono.courbe.length > 0 && <CourbeChute chrono={chrono} seuil={seuil} />}
+        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} />
       </div>
       <Details a={a} chrono={chrono} />
     </>
@@ -159,7 +132,7 @@ export default function Resultat() {
       {!a && !erreur && <p className="text-gris">Chargement…</p>}
       {a?.etat === "en_cours" && <Attente debut={analyses.find((x) => x.id === id)?.cree_le} />}
       {a?.etat === "erreur" && <Panne>{erreurAnalyse(a.erreur)[0]}<br /><span className="font-normal">{erreurAnalyse(a.erreur)[1]}</span></Panne>}
-      {chrono && <Contenu a={a} chrono={chrono} />}
+      {chrono && <Contenu id={id} a={a} chrono={chrono} />}
     </>
   );
 }

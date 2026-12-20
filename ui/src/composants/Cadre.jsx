@@ -42,7 +42,7 @@ export function Titre({ titre, sousTitre, children }) {
         <p className="text-gris">{sousTitre}</p>
       </div>
       {sante?.demo && (
-        <p className="flex items-center gap-2.5 rounded-2xl bg-[#e2e5d8] px-4 py-2 text-[0.85rem] leading-snug max-vue:max-w-[27rem]">
+        <p className="flex items-center gap-2.5 rounded-2xl bg-[#e2e5d8] px-4 py-2 text-[0.85rem] leading-snug pile:max-w-[27rem]">
           <FlaskConical className="size-4 shrink-0" aria-hidden />{BANDEAU_DEMO}
         </p>
       )}

@@ -106,7 +106,7 @@ def decider(probas, t_centre, t_dispo, sk, fps, size=None, reglages=Reglages(), 
             etat, lent, repris = ('au_sol' if statut == 'confirme' else 'calme'), None, True
         elif etat == 'au_sol':
             if sol is None: sol = (ref[dernier], tail[dernier]) if dernier >= 0 else (np.nan, np.nan)      # référence figée pour tout l'épisode
-            if vu[i] and not (y[i] - sol[0]) / sol[1] >= R.descente_doute:
+            if vu[i] and angle[i] < R.angle_droit and not (y[i] - sol[0]) / sol[1] >= R.descente_doute:      # même preuve que pour annuler : tronc droit
                 debout = i if debout is None else debout
                 if (i - debout) / fps >= R.releve_s: etat, debout = 'calme', None
             else: debout = None

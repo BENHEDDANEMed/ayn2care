@@ -104,7 +104,7 @@ def main():
     r = rapport(*charger(a.oof, a.arch), lire_chutes(a.events), [float(s) for s in a.seuils.split(',')])
     s0 = next(iter(r['seuils'].values()))
     print(f"{a.arch}, {r['graines']} graine(s) | {s0['chutes']} chutes datées dont {s0['sans_fenetre']} sans aucune fenêtre | "
-          f"{s0['videos_sans_chute']} vidéos sans chute | {s0['exclues']} chutes non datées exclues | {s0['heures']:.2f} h\n")
+          f"{s0['videos_sans_chute']} vidéos sans chute | {s0['exclues']} chutes non datées présentes et exclues (les 8 d'UR Fall sont absentes du fichier hors-pli) | {s0['heures']:.2f} h\n")
     ligne = lambda n, m: (f"| {n} | {m['rappel'][0]:.1%} ± {m['rappel'][1]:.1%} | {m['rappel_date'][0]:.1%} | {m['erreur_instant_s'][0]:.2f} s | "
                           f"{m['delai_s'][0]:.1f} s | {m['fausses_par_h'][0]:.0f} ± {m['fausses_par_h'][1]:.0f} | {m['videos_fausse_alarme'][0]:.1f}/{m['videos_sans_chute']} |")
     for titre, d in (('Seuil', r['seuils']), ('Scène (seuil 0,5)', r['scenes'])):

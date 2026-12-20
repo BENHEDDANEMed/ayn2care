@@ -29,7 +29,7 @@ Le rapport A annonce environ 95 % et 65/h : il compte 110 vidéos, pas 118 chute
 
 **Pourquoi changer.** La version 1 annulait une alarme sur un simple doute. Sur la moyenne des graines, elle perdait 17 chutes, dont 16 alarmes justes annulées à tort : « sortie du champ » (5) alors que la pose était perdue pendant la chute, « assise ou penchée » (5), « relevée » (3), « lit ou canapé » (3). Monter simplement le seuil à 0,9 faisait mieux.
 
-**Règle adoptée.** Après 1,5 s, l'alarme est annulée seulement si la personne est visible, tronc à moins de 30° de la verticale. Dans le doute, on alerte. Par rapport au modèle seul : environ 3 points de rappel en moins, 40 % de fausses alarmes en moins. Délai moyen : 1,4 s après la chute.
+**Règle adoptée.** Après 1,5 s, l'alarme est annulée seulement si la personne est visible, tronc à moins de 30° de la verticale. Dans le doute, on alerte. Par rapport au modèle seul : environ 3 points de rappel en moins, 40 % de fausses alarmes en moins. Délai moyen : 1,4 s après la **fin** de la chute (le rapport A le mesure depuis le début : à harmoniser).
 
 **À dire honnêtement** : la règle a été imaginée après avoir vu ces erreurs sur ces mêmes données. Le réglage imbriqué choisit les valeurs sans voir la scène évaluée, mais pas l'idée elle-même. Il faudrait des vidéos nouvelles pour confirmer. `scripts/explorer_annulation.py` garde la première exploration, sur une copie simplifiée (chiffres un peu différents).
 
