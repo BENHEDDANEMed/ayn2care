@@ -25,7 +25,7 @@ flowchart LR
 | Vidéo impossible à analyser | « Pas de chute » | « Analyse impossible » |
 | Incertitude | ± 1,1 (graines seulement) | Intervalle à 95 % par vidéo |
 | Comparaison avec un modèle simple | Aucune | Règle et régression logistique |
-| Choix des réglages | Non justifié | 28 variantes, 340 entraînements |
+| Choix des réglages | Non justifié | 28 variantes et la durée de fenêtre, 370 entraînements |
 
 **Ce qui ne s'est pas amélioré** : les réglages (aucun gain), les fausses alarmes quand une personne s'allonge (9,3 vidéos sur 16), l'absence de test sur une base nouvelle.
 
@@ -41,7 +41,7 @@ flowchart LR
    Nous avons 118 chutes. Deux fenêtres d'une même vidéo se ressemblent : c'est la vidéo qui compte, donc on tire les vidéos au hasard.
 
 4. **Comment avez-vous choisi vos réglages ?**
-   Un changement à la fois, 28 variantes, choix fait sans regarder la scène notée. Rien ne fait mieux de façon établie. L'augmentation des données est le choix le mieux justifié.
+   Un changement à la fois, 28 variantes, choix fait sans regarder la scène notée. Rien ne fait mieux de façon établie. L'augmentation des données est le choix le mieux justifié. Des fenêtres de 2 s au lieu de 3 s n'apportent rien non plus.
 
 5. **Vos courbes montrent du surapprentissage.**
    Oui : la perte de validation remonte vers la 10e époque. Le classement reste stable, mais le modèle devient trop sûr de lui. On garde la meilleure époque, et on ne présente pas le score comme une probabilité.

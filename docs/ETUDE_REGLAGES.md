@@ -70,4 +70,17 @@ Réglages choisis contre nos réglages réentraînés, avec le second regard : r
 - Non étudiés ici : remplissage des trous, modèle de pose.
 
 ## 6. Pourquoi des fenêtres de 3 s ?
-Mesure en cours (`scripts/duree_fenetre.py`).
+Essayé : le même GRU réentraîné avec des fenêtres de 2 s (30 entraînements sur Kaggle : 2 durées, 5 scènes, 3 graines). Code : `scripts/duree_fenetre.py`.
+
+**Règle fixée avant de lancer** : 2 s remplace 3 s seulement si le gain de rappel, clips courts complétés, est établi (intervalle à 95 % sans 0) et si les fausses alarmes n'augmentent pas de façon établie.
+
+| Clips courts complétés, 118 chutes datées | 3 s | 2 s | Différence [95 %] |
+|---|---|---|---|
+| Rappel, modèle seul | **94,4 %** | 91,2 % | - 3,1 points [-7,6 ; + 1,1] |
+| Vidéos sans chute touchées, modèle seul | 25,0/71 | 21,0/71 | - 5,6 points [-13,1 ; + 1,4] |
+| Rappel, second regard | **90,4 %** | 88,1 % | - 2,3 points [-6,5 ; + 2,3] |
+| Vidéos sans chute touchées, second regard | 15,0/71 | 15,0/71 | 0,0 point [-5,2 ; + 5,2] |
+
+**Conclusion : nous gardons 3 s.** 2 s n'apporte aucun gain de rappel. Aucune différence n'est établie, ni dans un sens ni dans l'autre. L'idée de départ (une fenêtre plus courte retrouverait les chutes brèves) n'est pas confirmée : compléter les clips courts suffit.
+
+Ces modèles sont réentraînés pour cette comparaison : leurs chiffres diffèrent un peu de ceux de l'application (90,1 % et 13,3/71). 2,5 s et 1,5 s n'ont pas été essayées.
