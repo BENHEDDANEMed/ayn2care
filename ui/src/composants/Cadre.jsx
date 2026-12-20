@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, FlaskConical, LayoutDashboard, Video } from "lucide-react";
 import { NavLink, useLocation } from "react-router-dom";
+import { definirCle } from "../api.js";
 import { useDonnees } from "../donnees.jsx";
 import { BANDEAU_DEMO, estOuverte, parUrgence, pluriel } from "../textes.js";
 import CarteAlerte from "./CarteAlerte.jsx";
@@ -64,14 +65,33 @@ function Bandeau({ ouvertes }) {
   );
 }
 
+/** Demandée seulement quand l'API répond 401. */
+function CleAcces() {
+  const { actualiser } = useDonnees();
+  const envoyer = (e) => {
+    e.preventDefault();
+    definirCle(new FormData(e.currentTarget).get("cle"));
+    actualiser();
+  };
+  return (
+    <form onSubmit={envoyer} className="flex shrink-0 flex-wrap items-end gap-3 rounded-2xl bg-[#e2e5d8] p-4">
+      <label className="flex-1 font-semibold">Clé d'accès
+        <input name="cle" type="password" required autoComplete="off" className="champ mt-1" />
+      </label>
+      <button className="min-h-11 rounded-full bg-[#101a14] px-5 font-semibold text-white">Valider</button>
+    </form>
+  );
+}
+
 export default function Cadre({ children }) {
   const { pathname } = useLocation();
-  const { evenements, panne, message } = useDonnees();
+  const { evenements, panne, message, cleRequise } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
   return (
     <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
       <Navigation ouvertes={ouvertes.length} />
       <main className="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2 vue:gap-3 vue:overflow-y-auto vue:py-3 vue:pr-4">
+        {cleRequise && <CleAcces />}
         {panne && <Panne>{panne} <span className="font-normal">Les données affichées peuvent être anciennes. Nouvel essai automatique.</span></Panne>}
         <AnimatePresence>
           {ouvertes.length > 0 && !["/", "/alertes"].includes(pathname) && <Bandeau ouvertes={ouvertes} />}

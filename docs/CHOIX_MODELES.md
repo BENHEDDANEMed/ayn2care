@@ -10,7 +10,7 @@
 
 **Protocole** : même découpage, même augmentation (miroir gauche/droite, échelle ±10 %, bruit léger), même perte (entropie croisée pondérée par racine de l'inverse de la fréquence), 3 graines par modèle, sélection sur la validation uniquement, test une seule fois sur la scène Home_02 de Le2i.
 
-**Limites à écrire dans le rapport** : 197 vidéos, fenêtres chevauchantes (83 %), UP-Fall indisponible, test inter-scène dans la même base (Le2i) et non inter-dataset, début/fin de chute d'UR Fall estimés d'après la descente du bassin, une étiquette par vidéo pour les activités.
+**Limites à écrire dans le rapport** : 197 vidéos, fenêtres chevauchantes (83 %), UP-Fall indisponible, test entre bases dans un seul sens (Le2i → UR Fall, voir `B4_test_inter_scenes.md`), début/fin de chute d'UR Fall estimés d'après la descente du bassin, une étiquette par vidéo pour les activités.
 
 ## Résultats de la validation croisée (5 scènes, 3 graines, moyenne ± écart-type)
 | Variante | AUC | Rappel à 0,5 | Fausses alarmes/h à 0,5 |

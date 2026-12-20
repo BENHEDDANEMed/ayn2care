@@ -17,10 +17,12 @@ Lancer : uvicorn api.main:app --port 8000      puis ouvrir http://localhost:8000
 | WS      | /v1/ws/alerts                  | Flux : alerte, escalade, accusé |
 | GET     | /health, /v1/model             | Santé ; version et empreinte du modèle |
 
-Hors périmètre ici (B8, sécurité) : authentification et rôles. La vidéo envoyée est effacée dès que le squelette
+Accès (B8) : avec la variable `AYN2_CLE`, toutes les routes sauf /health et la documentation exigent l'en-tête `X-Cle-API`.
+Sans elle, seule la machine locale est acceptée. Pas de comptes ni de rôles. La vidéo envoyée est effacée dès que le squelette
 est extrait (EF5) : on ne garde que le squelette `.npz`.
 """
 import asyncio
+import hmac
 import json
 import os
 import pathlib
@@ -33,6 +35,7 @@ from typing import Literal, Optional
 import numpy as np
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from api.store import Store
@@ -44,6 +47,9 @@ VIDEOS = {'.mp4', '.avi', '.mov', '.mkv'}
 TAILLE_MAX = 300 * 1024 * 1024          # 300 Mo par envoi
 DELAI_ESCALADE_S = 60.0                 # EF4 : sans accusé en 60 s, l'alerte est escaladée
 TABLE_BUDGET = RACINE / 'models' / 'budget_seuils.json'
+PUBLIC = {'/health', '/docs', '/redoc', '/openapi.json'}                 # aucune donnée de résident sur ces routes
+LOCAUX = {'127.0.0.1', '::1', 'testclient'}                              # 'testclient' : client de test de FastAPI
+CLE_MIN = 16
 
 
 class Accuse(BaseModel):
@@ -68,8 +74,18 @@ def seuil_pour_budget(budget_jour, table):
     return min(table, key=lambda l: (l['fa_par_heure'], -l['seuil'])), False
 
 
-def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, table_budget=TABLE_BUDGET, boucle=True):
+def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, table_budget=TABLE_BUDGET, boucle=True, cle=None):
     """`horloge`, `detecteur` et `boucle` se remplacent dans les tests (horloge simulée pour l'escalade)."""
+    cle = os.environ.get('AYN2_CLE', '') if cle is None else cle
+    if cle and len(cle) < CLE_MIN:
+        raise ValueError(f'AYN2_CLE trop courte : {CLE_MIN} caractères au moins')
+
+    def autorise(demande):
+        """Requête HTTP ou WebSocket. Sans clé configurée : machine locale seulement."""
+        if cle:
+            return hmac.compare_digest(demande.headers.get('x-cle-api', '').encode(), cle.encode())
+        return demande.client is not None and demande.client.host in LOCAUX
+
     dossier = pathlib.Path(dossier or os.environ.get('AYN2_DATA', RACINE / 'data' / 'api'))
     (dossier / 'squelettes').mkdir(parents=True, exist_ok=True)
     (dossier / 'tmp').mkdir(exist_ok=True)
@@ -93,6 +109,14 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
 
     app = FastAPI(title='AYN² Care API', version='0.1.0', lifespan=vie,
                   description='Détection de chute sur squelettes. Moteur de démonstration tant que models/model.onnx est absent.')
+
+    @app.middleware('http')                                     # ajouté avant CORS : les refus gardent les en-têtes CORS
+    async def controler_acces(requete, suite):
+        if requete.method != 'OPTIONS' and requete.url.path not in PUBLIC and not autorise(requete):
+            return JSONResponse({'detail': "clé d'accès absente ou incorrecte" if cle else
+                                 "accès réservé à la machine locale : définir AYN2_CLE sur le serveur"}, status_code=401)
+        return await suite(requete)
+
     app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:8501', 'http://127.0.0.1:8501'],
                        allow_methods=['*'], allow_headers=['*'])
     app.state.store, app.state.verifier_escalades = store, verifier_escalades
@@ -260,6 +284,9 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     @app.websocket('/v1/ws/alerts')
     async def flux(ws: WebSocket):
         """À la connexion : les alertes encore ouvertes. Ensuite : chaque alerte, escalade ou accusé, dès qu'il arrive."""
+        if not autorise(ws):
+            await ws.close(code=1008)                           # 1008 : refus pour raison de sécurité
+            return
         await ws.accept()
         dernier = store.derniere_notification()
         ouvertes = [vue(e) for e in store.evenements(statut='confirme') if etat_alerte(e) in ('en_attente', 'escaladee')]
