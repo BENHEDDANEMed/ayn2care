@@ -5,13 +5,13 @@ import { Link } from "react-router-dom";
 import { Titre } from "../composants/Cadre.jsx";
 import CarteAlerte from "../composants/CarteAlerte.jsx";
 import Soignant from "../composants/Soignant.jsx";
-import { Avatar, Carte, ChiffreAnime, Courbe, EnTete, Pastille, places, Segment, useHauteur } from "../composants/ui.jsx";
+import { Avatar, Carte, ChiffreAnime, Courbe, EnTete, Pastille, places, Segment, useHauteur, useVueUnique } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
 import { chambres, chambresPrioritaires, elements, FENETRES, frise, indicateurs, PART_PASSEE, parRaison } from "../nuit.js";
 import { court, duree, estOuverte, etatEvenement, heure, lieu, parUrgence, pluriel } from "../textes.js";
 
 const BLOCS = {
-  calme: ["Calme", "bg-ciel"], annule: ["Annulée", "bg-lavande"], acquittee: ["Prise en charge", "bg-citron"],
+  calme: ["Calme", "bg-ciel"], annule: ["Annulée", "bg-lavande"], impossible: ["Non analysée", "bg-ambre"], acquittee: ["Prise en charge", "bg-citron"],
   en_attente: ["Alerte", "bg-sapin text-white"], escaladee: ["Alerte", "bg-sapin text-white"],
 };
 
@@ -72,7 +72,7 @@ function Frise({ el }) {
       <EnTete titre="La nuit, chambre par chambre" sousTitre={`Heures réelles, chambres fictives${cachees > 0 ? ` · ${visibles.length} sur ${lignes.length}` : ""}`}
         droite={<>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 self-center text-[0.86rem] text-gris vue:max-xl:hidden">
-            {["en_attente", "acquittee", "annule", "calme"].map((k) => (
+            {["en_attente", "acquittee", "annule", "impossible", "calme"].map((k) => (
               <li key={k} className="flex items-center gap-1.5"><span className={`size-3 rounded ${BLOCS[k][1]}`} />{BLOCS[k][0]}</li>))}
           </ul>
           <Segment nom="Période affichée" options={Object.fromEntries(Object.keys(FENETRES).map((k) => [k, k]))} valeur={fenetre} onChange={setFenetre} />
@@ -157,7 +157,7 @@ function Journal({ ev }) {
   );
 }
 
-const ETATS_CHAMBRE = { calme: ["Calme", "bg-sapin text-white"], constat: ["Constat", "bg-citron"], alerte: ["Alerte", "bg-corail"] };
+const ETATS_CHAMBRE = { calme: ["Calme", "bg-sapin text-white"], constat: ["Constat", "bg-citron"], impossible: ["À vérifier", "bg-ambre"], alerte: ["Alerte", "bg-corail"] };
 function Chambres({ el, ev }) {
   const liste = chambres(el, ev);
   const calmes = liste.filter((c) => c.etat === "calme").length;
@@ -203,18 +203,21 @@ function Raisons({ ev }) {
 export default function Poste() {
   const { evenements: ev, analyses } = useDonnees();
   const el = useMemo(() => elements(ev ?? [], analyses), [ev, analyses]);
+  const vue = useVueUnique();
   const h = new Date();
   const date = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long" }).format(h);
   return (
     <>
-      <Titre titre={`${h.getHours() >= 18 || h.getHours() < 5 ? "Bonsoir" : "Bonjour"}, équipe de nuit`} sousTitre={`${date[0].toUpperCase()}${date.slice(1)} · AYN² Care`}>
+      <Titre onglet="Poste de nuit" titre={`${h.getHours() >= 18 || h.getHours() < 5 ? "Bonsoir" : "Bonjour"}, équipe de nuit`} sousTitre={`${date[0].toUpperCase()}${date.slice(1)} · AYN² Care`}>
         <Soignant />
         <Link to="/analyser" className="bouton"><Video className="size-4.5" aria-hidden />Analyser une vidéo</Link>
       </Titre>
       {!ev ? <p className="text-gris">Chargement…</p> : (
         <>
+          {/* page qui défile : ce qui demande une action passe avant les chiffres */}
+          {!vue && <ATraiter ev={ev} />}
           <Indicateurs ev={ev} />
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-[3] vue:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:vue:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3"><Frise el={el} /><ATraiter ev={ev} /></div>
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-[3] vue:grid-cols-[minmax(0,3fr)_minmax(0,2fr)] xl:vue:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3"><Frise el={el} />{vue && <ATraiter ev={ev} />}</div>
           <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-[2] vue:grid-cols-[1.25fr_1fr_1.1fr] vue:grid-rows-[minmax(0,1fr)] vue:gap-3"><Journal ev={ev} /><Chambres el={el} ev={ev} /><Raisons ev={ev} /></div>
         </>
       )}

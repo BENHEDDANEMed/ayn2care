@@ -7,7 +7,7 @@ import { Titre } from "../composants/Cadre.jsx";
 import Lecteur from "../composants/Lecteur.jsx";
 import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, secondes, troisReponses } from "../textes.js";
+import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, score, secondes, troisReponses } from "../textes.js";
 
 // Choix d'AFFICHAGE, pas une mesure : sous 60 % d'images avec une personne visible, on demande de vérifier.
 const COUVERTURE_FAIBLE = 0.6;
@@ -36,14 +36,14 @@ function DeuxRegards({ chrono, seuil }) {
         <EnTete titre={<span className="flex items-center gap-2"><Eye className="size-5" aria-hidden />Premier regard : le modèle</span>} />
         {p === null ? <p className="mt-3">Vidéo trop courte ou personne trop peu visible : le modèle n'a rien pu analyser.</p> : (
           <>
-            <p className="chiffres mt-1 text-[2.3rem] leading-tight font-bold">{pourcent(p)}</p>
-            <p className="text-gris">P(chute) la plus haute · seuil {pourcent(seuil)}</p>
+            <p className="chiffres mt-1 text-[2.3rem] leading-tight font-bold">{score(p)}<span className="text-[1.1rem] font-semibold text-gris"> / 100</span></p>
+            <p className="text-gris">Score du modèle le plus haut · seuil {score(seuil)}. Ce n'est pas une probabilité.</p>
             <p className="mt-2">{p >= seuil ? "La descente ressemble à une chute." : "Le modèle n'a rien signalé."}</p>
           </>)}
       </Carte>
       <Carte index={2}>
         <EnTete titre={<span className="flex items-center gap-2"><ListChecks className="size-5" aria-hidden />Second regard : les règles</span>} />
-        {!chrono.evenements.length && <p className="mt-3">Aucune descente à vérifier.</p>}
+        {!chrono.evenements.length && <p className="mt-3">{p === null ? "Rien à vérifier : aucune mesure." : "Aucune descente à vérifier."}</p>}
         {chrono.evenements.map((e) => (
           <div key={e.id} className="mt-3">
             {/* ici c'est la décision qui compte ; le suivi de l'alerte est sur la page Alertes */}
@@ -80,6 +80,7 @@ function Contenu({ id, a, chrono }) {
   const questions = ["Que s'est-il passé ?", "Qu'est-ce que cela veut dire ?", "Que faire ?"];
   return (
     <>
+      {a.complete_s > 0 && <Panne>Clip très court ({secondes(a.duree_s)}) : le modèle attend 3 s, le début a été complété. Résultat à vérifier.</Panne>}
       {a.couverture_squelette < COUVERTURE_FAIBLE && <Panne>La personne a été peu visible ({pourcent(a.couverture_squelette)} des images), résultat à vérifier.</Panne>}
       <Carte className="carte-sapin halo shrink-0">
         <dl className="grid gap-6 p-2 vue:px-2 vue:py-0.5 md:grid-cols-3 md:pr-28">
@@ -115,7 +116,7 @@ export default function Resultat() {
       } catch (e) {
         if (!actif) return;
         setVue((v) => ({ ...v, erreur: e.code === 404 ? "Cette analyse n'existe pas." : e.message }));
-        if (e.injoignable) minuteur = setTimeout(lire, 2000);
+        if (e.injoignable || e.code === 401) minuteur = setTimeout(lire, 2000);
       }
     };
     lire();

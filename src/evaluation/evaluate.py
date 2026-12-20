@@ -7,6 +7,8 @@ Règles :
 - chute détectée = une alarme touche [début - 1 s, fin + 1 s] ; chute datée = instant estimé à ± 1 s du début réel ;
 - rappel sur TOUTES les chutes datées de events.csv : une chute sans fenêtre (squelette perdu) est une chute ratée ;
 - alarme qui commence après fin + 1 s dans une vidéo de chute = « tardive » : ni détection, ni fausse alarme ;
+- précision par événement = chutes détectées / (chutes détectées + fausses alarmes) ; F1 = moyenne harmonique avec le rappel ;
+- ± = écart entre graines seulement ; [ ; ] = intervalle à 95 % par tirage des VIDÉOS, celui à citer ;
 - toute autre alarme est fausse ; les vidéos de chute sans date (UR Fall) sont exclues et comptées à part.
 """
 import argparse, csv, json, re
@@ -67,9 +69,25 @@ def evaluer(P, y, group, t, chutes, seuil, videos=None, decisions=None):
         i0 = i[(P[i, 0] >= seuil) & (t[i] >= d - TOL_S) & (t[i] <= f + TOL_S)]
         delais.append(max(0.0, float(t[i0[0]] if len(i0) else bonnes[0][0]) + WIN_S / 2 - f))
     n = max(r['chutes'], 1)
+    pr = r['detectees'] / max(r['detectees'] + r['fausses'], 1); r.update(precision=pr, f1=2 * r['detectees'] / max(r['chutes'] + r['detectees'] + r['fausses'], 1))
     r.update(rappel=r['detectees'] / n, rappel_date=r['datees'] / n, fausses_par_h=r['fausses'] / r['heures'] if r['heures'] else float('nan'),
              erreur_instant_s=float(np.median(erreurs)) if erreurs else float('nan'), delai_s=float(np.median(delais)) if delais else float('nan'), ratees=ratees)
     return r
+
+
+def par_video(P, y, group, t, chutes, seuil, decisions=None):
+    """P (graines, N, 6) -> {'detectee': (graines, chutes datées), 'touchee': (graines, vidéos sans chute), 'fausses': (graines, toutes)}.
+    `decisions` : une par graine. Base des intervalles : l'unité indépendante est la vidéo, pas la fenêtre."""
+    vs = sorted(set(np.asarray(group).astype(str)) | set(chutes)); F, N = [v for v in vs if v in chutes], [v for v in vs if v not in chutes and not chute_non_datee(v, chutes)]
+    d = [[evaluer(p, y, group, t, chutes, seuil, [v], None if decisions is None else decisions[g]) for v in F + N] for g, p in enumerate(P)]; n = len(F)
+    col = lambda k, a: np.array([[r[k] for r in l[a]] for l in d], float)
+    return dict(detectee=col('detectees', slice(0, n)), touchee=col('videos_fausse_alarme', slice(n, None)), fausses=col('fausses', slice(None)), chutes=F, sans_chute=N)
+
+
+def intervalle(x, n=5000, graine=0):
+    """Intervalle à 95 % de la moyenne de x (graines, vidéos), en retirant les vidéos au hasard avec remise."""
+    m = np.asarray(x, float).mean(0); r = np.random.default_rng(graine)
+    return tuple(float(q) for q in np.percentile(m[r.integers(0, len(m), (n, len(m)))].mean(1), [2.5, 97.5])) if len(m) else (float('nan'),) * 2
 
 
 def confusion(y, pred):
@@ -86,12 +104,13 @@ def charger(chemin, arch):
 
 def rapport(P, y, group, t, chutes, seuils):
     """Moyenne ± écart-type sur les graines, par seuil puis par scène (au seuil 0,5)."""
-    cles = ['rappel', 'rappel_date', 'fausses_par_h', 'erreur_instant_s', 'delai_s', 'videos_fausse_alarme']
+    cles = ['rappel', 'rappel_date', 'fausses_par_h', 'erreur_instant_s', 'delai_s', 'videos_fausse_alarme', 'precision', 'f1']
     ms = lambda rs, k: (float(np.nanmean([r[k] for r in rs])), float(np.nanstd([r[k] for r in rs])))
     toutes = set(group) | set(chutes); out = dict(graines=len(P), seuils={}, scenes={})
     for s in seuils:
         rs = [evaluer(p, y, group, t, chutes, s) for p in P]
         out['seuils'][s] = {k: ms(rs, k) for k in cles} | {k: rs[0][k] for k in ('chutes', 'sans_fenetre', 'videos_sans_chute', 'exclues', 'heures')}
+        v = par_video(P, y, group, t, chutes, s); out['seuils'][s] |= dict(ic_rappel=intervalle(v['detectee']), ic_touchees=intervalle(v['touchee']))
     for sc in sorted({scene(v) for v in toutes}):
         rs = [evaluer(p, y, group, t, chutes, .5, [v for v in toutes if scene(v) == sc]) for p in P]
         out['scenes'][sc] = {k: ms(rs, k) for k in cles} | {k: rs[0][k] for k in ('chutes', 'videos_sans_chute')}
@@ -111,7 +130,11 @@ def main():
         print(f'| {titre} | Rappel | Rappel à ± 1 s | Erreur d\'instant | Délai | Fausses alarmes/h | Vidéos sans chute touchées |\n|---|---|---|---|---|---|---|')
         for n, m in d.items(): print(ligne(n, m))
         print()
-    print('Matrice de confusion (moyenne des graines ; lignes = réel)\n| |' + ' | '.join(CLASSES) + ' |\n|' + '---|' * 7)
+    print("| Seuil | Rappel, intervalle à 95 % | Vidéos sans chute touchées, intervalle à 95 % | Précision | F1 |\n|---|---|---|---|---|")
+    for s, m in r['seuils'].items():
+        print(f"| {s} | {m['rappel'][0]:.1%} [{m['ic_rappel'][0]:.1%} ; {m['ic_rappel'][1]:.1%}] | {m['videos_fausse_alarme'][0] / max(m['videos_sans_chute'], 1):.1%} "
+              f"[{m['ic_touchees'][0]:.1%} ; {m['ic_touchees'][1]:.1%}] | {m['precision'][0]:.1%} | {m['f1'][0]:.2f} |")
+    print('\nMatrice de confusion (moyenne des graines ; lignes = réel)\n| |' + ' | '.join(CLASSES) + ' |\n|' + '---|' * 7)
     for c, l in zip(CLASSES, r['confusion']): print(f'| {c} | ' + ' | '.join(map(str, l)) + ' |')
     if a.json:
         with open(a.json, 'w', encoding='utf-8') as f: json.dump(r, f, indent=1, ensure_ascii=False)

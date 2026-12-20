@@ -84,7 +84,8 @@ class Store:
 
     def analyses(self):
         with self.cx() as c:
-            return [dict(r) for r in c.execute('SELECT id, cree_le, source, etat, erreur, chambre, titre FROM analyses'
+            return [dict(r) for r in c.execute('SELECT id, cree_le, source, etat, erreur, chambre, titre,'
+                                                " json_extract(resultat, '$.resume.verdict') AS verdict FROM analyses"
                                                 ' ORDER BY cree_le DESC')]
 
     # --- événements (avec la chambre et le titre de leur analyse) ---
@@ -114,8 +115,9 @@ class Store:
         return bool(n)
 
     def qualifier(self, id_, verdict, commentaire):
+        """Sans commentaire, celui déjà écrit est gardé."""
         with self.cx() as c:
-            c.execute('UPDATE evenements SET verdict_soignant=?, commentaire=? WHERE id=?', (verdict, commentaire, id_))
+            c.execute('UPDATE evenements SET verdict_soignant=?, commentaire=COALESCE(?, commentaire) WHERE id=?', (verdict, commentaire, id_))
 
     def escalader(self, delai_s, maintenant):
         """Alertes sans accusé depuis `delai_s` -> escaladées (une seule fois). Renvoie leurs identifiants."""

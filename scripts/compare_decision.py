@@ -29,7 +29,7 @@ def decisions(P, group, t, sks, reglages, sig):
     out = {}
     for v, (sk, fps, size) in sks.items():
         i = np.where(group == v)[0]; i = i[np.argsort(t[i])]
-        out[v] = decider(P[i], t[i], t[i] + WIN_S / 2, sk, fps, size, reglages, sig[v])
+        out[v] = decider(P[i], t[i], np.minimum(t[i] + WIN_S / 2, (len(sk) - 1) / fps), sk, fps, size, reglages, sig[v])
     return out
 
 

@@ -1,5 +1,12 @@
 # AYN²Care (Sujet 16) — Répartition des tâches
 
+> Plan de départ. Écarts avec ce qui est livré :
+> - **Données** : UP-Fall indisponible ; Le2i sert à l'entraînement, le test entre bases va de Le2i vers UR Fall ([B4](B4_test_inter_scenes.md)).
+> - **Modèle** : GRU + vitesse retenu, ST-GCN non fait ([CHOIX_MODELES](CHOIX_MODELES.md)).
+> - **B2** : code dans `src/decision/decider.py` ; le fichier budget -> seuil n'est pas produit.
+> - **B8** : une clé partagée, sans JWT ni rôles ; aucun clip gardé ([B8](B8_securite.md)).
+> - **B9** : fait par Mohamed ([DOCKER](DOCKER.md)).
+
 Basée sur les 12 étapes du cahier des charges et les 2 volets du sujet 16
 (V1 = pipeline de détection justifié ; V2 = analyse des faux positifs / faux négatifs).
 

@@ -1,5 +1,5 @@
 """API B5 sur des squelettes synthétiques, horloge simulée. Lancer : python tests/test_api.py"""
-import io, sys, json, pathlib, tempfile, numpy as np
+import asyncio, io, sys, json, pathlib, sqlite3, tempfile, time, numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tests'))
 from fastapi.testclient import TestClient
 from api.main import create_app, seuil_pour_budget
@@ -44,6 +44,11 @@ def test_assis_sans_alerte():
     c, _, _ = client(); a = envoyer(c, npz(scene(DEBOUT + [(6, .7, 10), (16, .7, 10)])))
     assert c.get(f'/v1/analyses/{a}').json()['verdict'] == 'pas_de_chute'
     assert c.get('/v1/events', params={'alerte': 'en_attente'}).json() == []
+
+def test_analyse_impossible_visible_partout():
+    c, _, _ = client(); a = envoyer(c, npz(scene(CHUTE)[:8])); b = envoyer(c, npz(scene(CHUTE)))
+    assert c.get(f'/v1/analyses/{a}').json()['verdict'] == 'analyse_impossible'
+    assert {x['id']: x['verdict'] for x in c.get('/v1/analyses').json()} == {a: 'analyse_impossible', b: 'chute'}
 
 def test_alarme_annulee_ne_peut_pas_etre_acquittee():
     c, _, _ = client(detecteur=ToujoursAlarme()); a = envoyer(c, npz(scene(DEBOUT + [(16, 0, 0)])))
@@ -114,6 +119,63 @@ def test_budget_vers_seuil():
     c, _, _ = client(table_budget=f)
     assert c.put('/v1/settings/alarm-budget', json={'fausses_alarmes_par_jour': 3}).json()['seuil'] == .8
     assert c.put('/v1/settings/alarm-budget', json={'fausses_alarmes_par_jour': 0}).status_code == 422
+
+def test_erreur_sans_chemin_et_tmp_vide():
+    c, app, _ = client(); tmp = pathlib.Path(app.state.store.chemin).parent / 'tmp'
+    for f in (('v.mp4', b'pas une video'), ('s.npz', b'pas un npz'), npz(np.zeros((5, 3), np.float32))):
+        r = c.get(f'/v1/analyses/{envoyer(c, f)}').json()
+        assert r['etat'] == 'erreur' and 'tmp' not in r['erreur'] and 'pickle' not in r['erreur'] and len(r['erreur']) < 200, r['erreur']
+        assert not any(tmp.iterdir()), f[0]
+
+def test_json_non_fini_ou_texte_invalide_donne_422():
+    c, _, _ = client(); c = TestClient(c.app, raise_server_exceptions=False); j = {'Content-Type': 'application/json'}
+    for v in ('NaN', 'Infinity', '1e999'):
+        assert c.put('/v1/settings/alarm-budget', content='{"fausses_alarmes_par_jour":%s}' % v, headers=j).status_code == 422, v
+    r = c.post('/v1/events/1/ack', content='{"par":"\\ud800"}', headers=j)
+    assert r.status_code == 422 and set(r.json()['detail'][0]) == {'type', 'loc', 'msg'}
+
+def test_identifiant_trop_grand_donne_404():
+    c, _, _ = client(); c = TestClient(c.app, raise_server_exceptions=False); i = 10 ** 23
+    assert c.post(f'/v1/events/{i}/ack').status_code == 404
+    assert c.post(f'/v1/events/{i}/feedback', json={'verdict': 'autre'}).status_code == 404
+
+def test_second_verdict_garde_le_commentaire():
+    c, _, _ = client(); envoyer(c, npz(scene(CHUTE))); u = f"/v1/events/{c.get('/v1/events').json()[0]['id']}/feedback"
+    c.post(u, json={'verdict': 'autre', 'commentaire': 'note'})
+    r = c.post(u, json={'verdict': 'fausse_alarme'}).json(); assert r['verdict_soignant'] == 'fausse_alarme' and r['commentaire'] == 'note'
+
+def test_websocket_s_arrete_a_la_deconnexion():
+    _, app, _ = client(); messages = [{'type': 'websocket.connect'}, {'type': 'websocket.disconnect', 'code': 1000}]
+    async def recevoir():
+        if messages: return messages.pop(0)
+        await asyncio.Event().wait()
+    async def envoi(m): pass
+    portee = dict(type='websocket', path='/v1/ws/alerts', raw_path=b'/v1/ws/alerts', root_path='', scheme='ws', query_string=b'',
+                  headers=[], client=('127.0.0.1', 5000), server=('127.0.0.1', 8000), subprotocols=[])
+    asyncio.run(asyncio.wait_for(app(portee, recevoir, envoi), 3))      # sans le correctif : boucle sans fin, TimeoutError
+
+def test_escalade_survit_a_une_erreur_sqlite():
+    app = create_app(tempfile.mkdtemp(), detecteur=DetecteurDemo()); appels = []
+    def escalader(*_):
+        appels.append(1)
+        if len(appels) == 1: raise sqlite3.OperationalError('database is locked')
+        return []
+    app.state.store.escalader = escalader
+    with TestClient(app): time.sleep(1.6)
+    assert len(appels) >= 2
+
+def test_origine_etrangere_refusee_sans_cle():
+    from starlette.websockets import WebSocketDisconnect
+    c, _, _ = client(cle='')
+    for o in ('https://evil.example', 'null', 'http://localhost.evil.example', 'http://[x'):
+        assert c.post('/v1/events/1/ack', headers={'Origin': o}).status_code == 401, o
+        try:
+            with c.websocket_connect('/v1/ws/alerts', headers={'Origin': o}) as ws: ws.receive_json()
+            raise AssertionError('WebSocket accepté : ' + o)
+        except WebSocketDisconnect as ex: assert ex.code == 1008
+    for o in ('http://localhost:5173', 'http://127.0.0.1:5173', 'http://[::1]:5173'):
+        r = c.get('/v1/events', headers={'Origin': o}); assert r.status_code == 200, o
+    assert c.get('/health', headers={'Origin': 'http://localhost:5173'}).headers.get('access-control-allow-origin') == 'http://localhost:5173'
 
 if __name__ == '__main__':
     ko = 0

@@ -14,7 +14,9 @@ Contrôle : les fenêtres recalculées tombent exactement aux mêmes instants qu
 | 0,7 | 85,9 % ± 1,1 | 81,4 % | 45 ± 5 | 18,3/69 |
 | 0,9 | 83,1 % ± 0,7 | 79,4 % | 37 ± 3 | 16,3/69 |
 
-Le rapport A annonce environ 95 % et 65/h : il compte 110 vidéos, pas 118 chutes, et d'autres règles d'alarme. Les deux séries ne se comparent pas directement. Six chutes d'UR Fall n'ont aucune fenêtre : aucun réglage du modèle ne peut les retrouver.
+Le rapport A annonce environ 95 % et 65/h : il compte 110 vidéos, pas 118 chutes, et d'autres règles d'alarme. Les deux séries ne se comparent pas directement. Six chutes d'UR Fall n'ont aucune fenêtre : l'application les retrouve maintenant en complétant les clips courts (`B3_erreurs.md`, §2).
+
+**Dates de chute.** Ces chiffres utilisent les dates estimées d'UR Fall. Avec les dates officielles, à 0,5, le rappel ne change pas mais le rappel à ± 1 s passe de 82,8 % à 80,2 % ([UR_dates_officielles.md](UR_dates_officielles.md)).
 
 ## 2. Second regard (B2)
 `python scripts/compare_decision.py data/processed/oof_seeds_nano_vit.npz data/processed/events.csv data/processed/skeletons`
@@ -52,7 +54,33 @@ Vidéos touchées au seuil 0,5, moyenne des 3 graines.
 
 S'allonger reste le problème principal : une personne allongée exprès a le tronc horizontal, comme après une chute. La règle ne l'annule pas, et c'est assumé : rien dans le squelette ne distingue un lit du sol.
 
-## 5. Limites
+## 5. Comparaison avec des modèles simples, et vraie incertitude
+`python scripts/statistiques.py`. Seuil 0,5, aucun réglage des modèles simples. Intervalles à 95 % obtenus en tirant les **vidéos** au hasard.
+Le « ± » des tableaux précédents ne mesure que l'écart entre graines : **c'est l'intervalle qu'il faut citer.**
+
+| Variante | Rappel [95 %] | Vidéos sans chute touchées [95 %] | Précision | F1 |
+|---|---|---|---|---|
+| Règle : vitesse du bassin | 74,6 % [66,9 ; 82,2] | 69,6 % [58,0 ; 79,7] | 60,3 % | 0,67 |
+| Régression logistique | 87,3 % [81,4 ; 93,2] | 24,6 % [14,5 ; 34,8] | 83,7 % | 0,85 |
+| GRU (retenu) | 87,9 % [82,2 ; 92,9] | 30,4 % [20,8 ; 40,6] | 80,6 % | 0,84 |
+| Transformer | 84,2 % [78,2 ; 89,8] | 29,0 % [19,8 ; 39,1] | 78,0 % | 0,81 |
+| GRU, seuil 0,99 | 70,9 % [63,3 ; 78,0] | 19,8 % [11,6 ; 28,5] | 84,5 % | 0,77 |
+| Régression logistique + second regard | 82,2 % [74,6 ; 89,0] | 21,7 % [13,0 ; 31,9] | 84,3 % | 0,83 |
+| **GRU + second regard (application)** | **85,0 % [78,8 ; 91,0]** | **19,3 % [11,1 ; 28,5]** | **87,0 %** | **0,86** |
+
+Ce tableau ne contient pas la correction des clips courts. Précision = chutes détectées / (chutes détectées + fausses alarmes).
+
+**Ce que les données établissent**
+- Le second regard est utile : 11 points de vidéos touchées en moins [4 ; 19], pour 2,8 points de rappel perdus [0,3 ; 5,9].
+- Monter le seuil ne le remplace pas : à fausses alarmes égales (seuil 0,99), le second regard garde 14 points de rappel de plus [9 ; 19,5].
+
+**Ce qu'elles n'établissent pas**
+- **Le GRU n'est pas meilleur qu'une régression logistique** sur 55 grandeurs simples (hauteurs, vitesses, angle du tronc) : + 0,6 point de rappel [-4,0 ; + 5,4]. Avec le second regard, l'écart est de + 2,8 points [-0,8 ; + 6,8], toujours non établi.
+- GRU ou Transformer : pas de différence établie non plus.
+
+**Comment le défendre.** Avec 197 vidéos, la difficulté n'est pas le réseau : c'est la qualité du squelette et l'ambiguïté du geste. Le GRU reste raisonnable : meilleur classement des fenêtres sur Le2i (AUC 0,989 contre 0,973), aucune grandeur à choisir à la main. Mais sur UR Fall, la régression fait mieux (0,946 contre 0,877). Nous ne prétendons pas que l'apprentissage profond était nécessaire.
+
+## 6. Limites
 - 0,47 h de vidéos très courtes : le taux par heure est fragile, le nombre de vidéos touchées est plus fiable. Un budget « par jour » ne peut pas être démontré.
 - `models/budget_seuils.json` n'est pas produit : même avec le second regard (32/h), on aurait des centaines d'alarmes par jour.
 - Pas de jeu de test indépendant ; acteurs, pas de personnes âgées.

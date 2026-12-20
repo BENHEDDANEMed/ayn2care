@@ -1,7 +1,7 @@
 """Métriques B1 vérifiées sur des cas calculés à la main. Lancer : python tests/test_evaluate.py"""
 import sys, pathlib, tempfile, numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
-from src.evaluation.evaluate import alarmes, charger, confusion, evaluer, lire_chutes
+from src.evaluation.evaluate import alarmes, charger, confusion, evaluer, intervalle, lire_chutes, par_video
 
 T = np.arange(0, 10.5, .5) + 1.5                     # 21 centres : 1,5 s à 11,5 s, soit 13 s de vidéo
 CHUTE = 'le2i_Home_01_video_1_'; CALME = 'le2i_Home_02_video_2_'
@@ -42,6 +42,16 @@ def test_decisions_remplacent_le_seuil():
     f = lambda ev: evaluer(P, np.full(len(T), 5), g, T, {CHUTE: (5., 6.)}, .5, decisions={CHUTE: ev})
     r = f([e(1., 3., 'annule'), e(5.2, 8., 'confirme')]); assert (r['detectees'], r['datees'], r['fausses']) == (1, 1, 0) and np.isclose(r['delai_s'], 2)
     assert f([e(5.2, 8., 'annule')])['detectees'] == 0 and f([e(1., 3., 'confirme')])['fausses'] == 1
+
+def test_precision_et_f1():
+    r = cas([2.0, 5.0]); assert (r['detectees'], r['fausses']) == (1, 1) and r['precision'] == .5 and np.isclose(r['f1'], 2 / 3)
+    r = cas([], chutes={CHUTE: (5., 6.)}); assert r['precision'] == 0 and r['f1'] == 0
+
+def test_par_video_et_intervalle():
+    P = np.full((2, len(T) * 2, 6), .02); g = np.repeat([CHUTE, CALME], len(T)); t = np.tile(T, 2); P[0, np.where(g == CHUTE)[0][7], 0] = .9; P[1, -1, 0] = .9
+    v = par_video(P, np.full(len(g), 5), g, t, {CHUTE: (5., 6.)}, .5)
+    assert v['detectee'].tolist() == [[1], [0]] and v['touchee'].tolist() == [[0], [1]] and v['chutes'] == [CHUTE] and v['sans_chute'] == [CALME]
+    a, b = intervalle([[1, 1, 1, 0] * 10]); assert .55 < a < .75 < b < .9 and intervalle([[1.] * 5]) == (1., 1.)
 
 def test_confusion():
     m = confusion([0, 0, 2], [0, 2, 2]); assert m[0, 0] == 1 and m[0, 2] == 1 and m[2, 2] == 1 and m.sum() == 3

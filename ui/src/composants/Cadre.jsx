@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { Bell, FlaskConical, LayoutDashboard, Video } from "lucide-react";
-import { NavLink, useLocation } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { NavLink, useLocation, useNavigationType } from "react-router-dom";
 import { definirCle } from "../api.js";
 import { useDonnees } from "../donnees.jsx";
 import { BANDEAU_DEMO, estOuverte, parUrgence, pluriel } from "../textes.js";
@@ -33,8 +34,9 @@ function Navigation({ ouvertes }) {
 }
 
 /** En-tête de page : titre, sous-titre, action à droite. */
-export function Titre({ titre, sousTitre, children }) {
+export function Titre({ titre, onglet = titre, sousTitre, children }) {
   const { sante } = useDonnees();
+  useEffect(() => { document.title = `${onglet} · AYN² Care`; }, [onglet]);
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 vue:flex-nowrap">
       <div className="md:mr-auto vue:shrink-0">
@@ -68,10 +70,12 @@ function Bandeau({ ouvertes }) {
 /** Demandée seulement quand l'API répond 401. */
 function CleAcces() {
   const { actualiser } = useDonnees();
-  const envoyer = (e) => {
+  const [refusee, setRefusee] = useState(false);
+  const envoyer = async (e) => {
     e.preventDefault();
+    setRefusee(false);
     definirCle(new FormData(e.currentTarget).get("cle"));
-    actualiser();
+    setRefusee((await actualiser()) === 401);
   };
   return (
     <form onSubmit={envoyer} className="flex shrink-0 flex-wrap items-end gap-3 rounded-2xl bg-[#e2e5d8] p-4">
@@ -79,18 +83,30 @@ function CleAcces() {
         <input name="cle" type="password" required autoComplete="off" className="champ mt-1" />
       </label>
       <button className="min-h-11 rounded-full bg-[#101a14] px-5 font-semibold text-white">Valider</button>
+      {refusee && <p role="alert" className="w-full font-semibold">Clé d'accès incorrecte.</p>}
     </form>
   );
 }
 
 export default function Cadre({ children }) {
   const { pathname } = useLocation();
+  const parNavigateur = useNavigationType() === "POP"; // Précédent / Suivant : le navigateur replace lui-même la page
+  const main = useRef(null);
+  const ancienne = useRef(pathname);
+  useEffect(() => {
+    if (ancienne.current === pathname) return;
+    ancienne.current = pathname;
+    if (parNavigateur) return;
+    window.scrollTo(0, 0);
+    main.current.scrollTop = 0; // en vue unique, c'est <main> qui défile
+    main.current.focus({ preventScroll: true });
+  }, [pathname, parNavigateur]);
   const { evenements, panne, message, cleRequise } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
   return (
     <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
       <Navigation ouvertes={ouvertes.length} />
-      <main className="flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2 vue:gap-3 vue:overflow-y-auto vue:py-3 vue:pr-4">
+      <main ref={main} tabIndex={-1} className="outline-none! flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2 vue:gap-3 vue:overflow-y-auto vue:py-3 vue:pr-4">
         {cleRequise && <CleAcces />}
         {panne && <Panne>{panne} <span className="font-normal">Les données affichées peuvent être anciennes. Nouvel essai automatique.</span></Panne>}
         <AnimatePresence>

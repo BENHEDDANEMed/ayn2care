@@ -13,14 +13,18 @@ export const RAISONS = {
   "ne se redresse pas, hauteur incertaine": ["Descente brusque, la personne ne se redresse pas. À vérifier.", "Allongée"],
   "la personne s'est relevée": ["La personne s'est relevée. Pas d'alerte.", "Relevée"],
   "descente faible (assise ou penchée)": ["La personne s'est assise ou penchée. Pas d'alerte.", "Assise"],
+  "clip trop court ou personne trop peu visible": ["Le clip est trop court, ou la personne n'est pas assez visible.", "Non analysée"],
   "aucune descente suspecte": ["Aucune descente suspecte n'a été vue.", "Calme"],
 };
 const PREFIXE_ANNULEE = "alerte du modèle annulée : ";
 const sansPrefixe = (r) => (r.startsWith(PREFIXE_ANNULEE) ? r.slice(PREFIXE_ANNULEE.length) : r);
+// raisons d'une ancienne règle B2, encore présentes dans les bases déjà remplies
+const ANCIENNES = { "allongée en hauteur moyenne, premier regard très sûr": ["Descente brusque, la personne est allongée. À vérifier.", "Allongée"] };
+const mots = (r) => RAISONS[sansPrefixe(r)] ?? ANCIENNES[sansPrefixe(r)];
 
 /** Raison inconnue : on montre le texte brut plutôt que de le cacher. */
-export const phrase = (r) => RAISONS[sansPrefixe(r)]?.[0] ?? sansPrefixe(r);
-export const court = (r) => RAISONS[sansPrefixe(r)]?.[1] ?? sansPrefixe(r);
+export const phrase = (r) => mots(r)?.[0] ?? sansPrefixe(r);
+export const court = (r) => mots(r)?.[1] ?? sansPrefixe(r);
 
 export const CLASSES = {
   chute: "Chute", au_sol_apres_chute: "Au sol après une chute", s_asseoir: "S'asseoir",
@@ -42,6 +46,8 @@ export const pluriel = (n, mot) => `${n} ${mot}${n > 1 ? "s" : ""}`;
 export const decimal = (x, d = 2) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: d }).format(x);
 export const secondes = (s) => `${new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(s)} s`; // instant DANS la vidéo
 export const pourcent = (p) => `${Math.round(p * 100)} %`;
+/** Sortie du modèle, sans « % » : ce n'est pas une probabilité (docs/ANALYSES_COMPLEMENTAIRES.md). */
+export const score = (p) => String(Math.round(p * 100));
 /** Durée RÉELLE, temps écoulé depuis une alerte. */
 export function duree(s) {
   s = Math.max(0, Math.trunc(s));
@@ -64,6 +70,8 @@ export function troisReponses(analyse, evenements) {
       !analyse.chambre ? "Allez voir la personne." : ou.startsWith("Chambre") ? `Allez voir la c${ou.slice(1)}.` : `Allez voir : ${ou}.`,
     ];
   }
+  if (analyse.verdict === "analyse_impossible")
+    return ["Analyse impossible", `${phrase(analyse.explication[0])} Une chute reste possible.`, "Vérifiez sur place, puis envoyez une vidéo plus longue."];
   return [evenements.length ? "Descente vérifiée, pas de chute" : "Pas de chute",
     [...new Set(analyse.explication.map(phrase))].join(" "), "Rien à faire."];
 }

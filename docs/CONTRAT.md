@@ -17,7 +17,7 @@ L'application importe `src/preprocess/` et `src/model/` sans recopier leur code.
 
 | Nom | Valeur | Remarque |
 |---|---|---|
-| `WIN_S` | 3 s | Durée d'une fenêtre ; une vidéo plus courte n'en produit aucune |
+| `WIN_S` | 3 s | Durée d'une fenêtre ; une vidéo plus courte n'en produit aucune ; l'application la complète au début à partir de 1 s (`completer`, `src/pipeline.py`) |
 | `T_OUT` | 32 images | Chaque fenêtre est rééchantillonnée à 32 images |
 | `STRIDE_S` | 0,5 s | Une prédiction toutes les 0,5 s environ |
 | `MIN_CONF` | 0,3 | En dessous, le point est considéré comme manquant |

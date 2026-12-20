@@ -18,10 +18,10 @@ export default function CarteAlerte({ e, large = false, compacte = false }) {
     return (
       <div className="tache flex items-center gap-3 px-3 py-2" title={phrase(e.raison)}>
         <div className="min-w-0 flex-1 leading-snug">
-          <p className="truncate"><b>{lieu(e)}</b><span aria-hidden> · {court(e.raison)}</span><span role="alert" className="sr-only">{lieu(e)}. {phrase(e.raison)}</span></p>
+          <p className="relative truncate"><b>{lieu(e)}</b><span aria-hidden> · {court(e.raison)}</span><span role="alert" className="sr-only">{lieu(e)}. {phrase(e.raison)}</span></p>
           <p className="truncate text-[0.88rem] text-brume tabular-nums">Il y a {duree(depuis)}{suite}</p>
         </div>
-        <button className="bouton !px-4" onClick={jyVais} disabled={envoi}>J'y vais</button>
+        <button className="bouton !px-4" aria-label={`J'y vais, ${lieu(e)}`} onClick={jyVais} disabled={envoi}>J'y vais</button>
         <Link className="bouton bouton-fantome !px-3.5" to={`/analyses/${e.analyse_id}`} aria-label={`Voir la scène, ${lieu(e)}`} title="Voir la scène"><Eye className="size-4.5" aria-hidden /></Link>
       </div>
     );
@@ -37,8 +37,8 @@ export default function CarteAlerte({ e, large = false, compacte = false }) {
         </div>
       </div>
       <div className={`mt-3 flex gap-2 ${large ? "md:mt-0" : "md:pl-[3.15rem]"}`}>
-        <button className="bouton max-md:min-h-14 max-md:flex-1 max-md:text-lg" onClick={jyVais} disabled={envoi}>J'y vais</button>
-        <Link className="bouton bouton-fantome max-md:min-h-14" to={`/analyses/${e.analyse_id}`}>Voir la scène</Link>
+        <button className="bouton max-md:min-h-14 max-md:flex-1 max-md:text-lg" aria-label={`J'y vais, ${lieu(e)}`} onClick={jyVais} disabled={envoi}>J'y vais</button>
+        <Link className="bouton bouton-fantome max-md:min-h-14" to={`/analyses/${e.analyse_id}`} aria-label={`Voir la scène, ${lieu(e)}`}>Voir la scène</Link>
       </div>
     </div>
   );

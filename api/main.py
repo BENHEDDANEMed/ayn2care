@@ -24,6 +24,7 @@ est extrait (EF5) : on ne garde que le squelette `.npz`.
 import asyncio
 import hmac
 import json
+import logging
 import os
 import pathlib
 import time
@@ -31,9 +32,11 @@ import uuid
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Literal, Optional
+from urllib.parse import urlsplit
 
 import numpy as np
 from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
@@ -50,6 +53,21 @@ TABLE_BUDGET = RACINE / 'models' / 'budget_seuils.json'
 PUBLIC = {'/health', '/docs', '/redoc', '/openapi.json'}                 # aucune donnée de résident sur ces routes
 LOCAUX = {'127.0.0.1', '::1', 'testclient'}                              # 'testclient' : client de test de FastAPI
 CLE_MIN = 16
+journal = logging.getLogger('ayn2care')
+
+
+class SqueletteInvalide(ValueError):
+    """Message écrit par nous : il peut être montré au client."""
+
+
+def origine_locale(origine):
+    """En-tête Origin d'un navigateur. CORS n'arrête ni un WebSocket ni un POST simple venus d'un autre site."""
+    if origine is None:                                         # client hors navigateur
+        return True
+    try:
+        return urlsplit(origine).hostname in {'localhost', '127.0.0.1', '::1'}
+    except ValueError:
+        return False
 
 
 class Accuse(BaseModel):
@@ -81,10 +99,10 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         raise ValueError(f'AYN2_CLE trop courte : {CLE_MIN} caractères au moins')
 
     def autorise(demande):
-        """Requête HTTP ou WebSocket. Sans clé configurée : machine locale seulement."""
+        """Requête HTTP ou WebSocket. Sans clé configurée : machine locale seulement, et aucune page d'un autre site."""
         if cle:
             return hmac.compare_digest(demande.headers.get('x-cle-api', '').encode(), cle.encode())
-        return demande.client is not None and demande.client.host in LOCAUX
+        return demande.client is not None and demande.client.host in LOCAUX and origine_locale(demande.headers.get('origin'))
 
     dossier = pathlib.Path(dossier or os.environ.get('AYN2_DATA', RACINE / 'data' / 'api'))
     (dossier / 'squelettes').mkdir(parents=True, exist_ok=True)
@@ -106,7 +124,10 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
 
         async def surveiller():
             while True:
-                verifier_escalades()
+                try:
+                    verifier_escalades()
+                except Exception:                               # une base occupée ne doit pas arrêter l'escalade pour toujours
+                    journal.exception('escalade')
                 await asyncio.sleep(1)
         tache = asyncio.create_task(surveiller()) if boucle else None
         yield
@@ -123,7 +144,12 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                                  "accès réservé à la machine locale : définir AYN2_CLE sur le serveur"}, status_code=401)
         return await suite(requete)
 
-    app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:8501', 'http://127.0.0.1:8501'],
+    @app.exception_handler(RequestValidationError)
+    async def requete_invalide(requete, ex):
+        """Sans la valeur reçue : NaN ou un texte mal formé ne s'écrit pas en JSON et donnait une erreur 500."""
+        return JSONResponse({'detail': [{k: e[k] for k in ('type', 'loc', 'msg')} for e in ex.errors()]}, status_code=422)
+
+    app.add_middleware(CORSMiddleware, allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
                        allow_methods=['*'], allow_headers=['*'])
     app.state.store, app.state.verifier_escalades = store, verifier_escalades
 
@@ -152,7 +178,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         return a
 
     def lancer(id_, chemin, est_video):
-        """Tourne après la réponse (BackgroundTasks). La vidéo est effacée quoi qu'il arrive."""
+        """Tourne après la réponse (BackgroundTasks). Le fichier reçu est effacé quoi qu'il arrive."""
         try:
             R = reglages()                                       # lu une fois : c'est ce seuil qui a servi, même s'il change ensuite
             if est_video:
@@ -164,18 +190,20 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     sk, fps = z['sk'], float(z['fps'])
                     size = tuple(int(v) for v in z['size']) if 'size' in z.files else None
                 if sk.ndim != 3 or sk.shape[1:] != (17, 3) or not fps > 0:
-                    raise ValueError(f'squelette attendu (N, 17, 3) avec fps > 0, reçu {sk.shape} à {fps} img/s')
+                    raise SqueletteInvalide(f'squelette attendu (N, 17, 3) avec fps > 0, reçu {sk.shape} à {fps} img/s')
                 res = analyser_squelette(sk, fps, size, det, R)
                 os.replace(chemin, dossier / 'squelettes' / f'{id_}.npz')
             res['seuil_analyse'] = R.seuil
             store.terminer(id_, res, horloge())
         except ModuleNotFoundError as ex:
             store.echec(id_, f'module manquant pour lire une vidéo : {ex.name} (installer ultralytics et imageio)')
-        except Exception as ex:                                  # l'erreur est rendue au client au lieu d'être perdue
-            store.echec(id_, f'{type(ex).__name__} : {ex}')
+        except SqueletteInvalide as ex:
+            store.echec(id_, str(ex))
+        except Exception as ex:                                  # détail dans le journal : il contient des chemins du serveur
+            journal.exception('analyse %s', id_)
+            store.echec(id_, f'analyse impossible : fichier illisible ou corrompu ({type(ex).__name__})')
         finally:
-            if est_video:
-                pathlib.Path(chemin).unlink(missing_ok=True)
+            pathlib.Path(chemin).unlink(missing_ok=True)         # un squelette accepté a déjà été déplacé
 
     @app.get('/health')
     def sante():
@@ -216,7 +244,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         r = a['resultat'] or {}
         return dict(analysis_id=id_, etat=a['etat'], erreur=a['erreur'], source=a['source'],
                     chambre=a['chambre'], titre=a['titre'],
-                    duree_s=r.get('duree_s'), couverture_squelette=r.get('couverture_squelette'), n_personnes=r.get('n_personnes'),
+                    duree_s=r.get('duree_s'), couverture_squelette=r.get('couverture_squelette'), complete_s=r.get('complete_s'), n_personnes=r.get('n_personnes'),
                     **(r.get('resume') or {}), modele=r.get('modele'))
 
     @app.get('/v1/analyses/{id_}/timeline')
@@ -251,7 +279,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         return [e for e in ev if alerte is None or e['alerte'] == alerte]
 
     def evenement(id_):
-        e = store.evenement(id_)
+        e = store.evenement(id_) if 0 < id_ < 2 ** 63 else None     # au-delà, SQLite ne sait pas lire l'entier
         if e is None:
             raise HTTPException(404, 'événement inconnu')
         return e
@@ -297,14 +325,21 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         dernier = store.derniere_notification()
         ouvertes = [vue(e) for e in store.evenements(statut='confirme') if etat_alerte(e) in ('en_attente', 'escaladee')]
         await ws.send_json(dict(type='bonjour', alertes_ouvertes=ouvertes))
+        lecture = asyncio.create_task(ws.receive())             # sans lecture, la fermeture par le client passe inaperçue
         try:
             while True:
                 for n in store.notifications(dernier):
                     dernier = n['id']
                     await ws.send_json(dict(type=n['type'], evenement=vue(store.evenement(n['evenement_id']))))
-                await asyncio.sleep(0.5)
+                await asyncio.wait({lecture}, timeout=0.5)
+                if lecture.done():
+                    if lecture.result()['type'] == 'websocket.disconnect':
+                        return
+                    lecture = asyncio.create_task(ws.receive())
         except WebSocketDisconnect:
             pass
+        finally:
+            lecture.cancel()
 
     return app
 

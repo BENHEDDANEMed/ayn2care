@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { squelette as lireSquelette } from "../api.js";
 import { cadre, etape, OS, pose, videoDe } from "../lecture.js";
-import { decimal, pourcent, secondes } from "../textes.js";
+import { decimal, score, secondes } from "../textes.js";
 import { Carte, EnTete, InfoBulle } from "./ui.jsx";
 
 const PAS_CLAVIER = 0.5; // secondes par appui sur une flèche
@@ -73,7 +73,7 @@ function CourbeChute({ chrono, seuil, t, rejoue, aller }) {
   const donnees = useMemo(() => chrono.courbe.map((c, i) => ({ t: c.t, p: i < connus ? c.probas.chute : null, axe: 0 })), [chrono, connus]);
   const decides = chrono.evenements.filter((e) => !rejoue || e.t_alerte_s <= t);
   return (
-    <div className="h-64 min-w-0 vue:h-auto vue:min-h-0" role="img" aria-label={`Probabilité de chute pendant la vidéo, seuil ${pourcent(seuil)}`}>
+    <div className="h-64 min-w-0 vue:h-auto vue:min-h-0" role="img" aria-label={`Score de chute du modèle pendant la vidéo, seuil ${score(seuil)} sur 100`}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={donnees} margin={{ top: 22, right: 20, left: -8, bottom: 0 }} style={{ cursor: "pointer" }}
           onClick={(clic) => clic?.activeLabel !== undefined && aller(Number(clic.activeLabel))}>
@@ -81,14 +81,14 @@ function CourbeChute({ chrono, seuil, t, rejoue, aller }) {
           {decides.map((e) => (
             // une descente d'une seule fenêtre reste visible
             <ReferenceArea key={`z${e.id}`} x1={e.debut_s} x2={Math.max(e.fin_s, e.debut_s + 0.3)} fill={e.statut === "annule" ? "#b6a8fc" : "#c5f037"} fillOpacity={0.5} />))}
-          <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, 0)} s`} tickCount={7} axisLine={false} tickLine={false} />
-          <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={pourcent} axisLine={false} tickLine={false} />
-          <ReferenceLine y={seuil} stroke="#5c655f" strokeDasharray="6 5" label={{ value: `seuil ${pourcent(seuil)}`, position: "insideBottomRight", fill: "#5c655f", fontSize: 14 }} />
+          <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, chrono.duree_s < 6 ? 1 : 0)} s`} tickCount={7} axisLine={false} tickLine={false} />
+          <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={score} axisLine={false} tickLine={false} />
+          <ReferenceLine y={seuil} stroke="#5c655f" strokeDasharray="6 5" label={{ value: `seuil ${score(seuil)}`, position: "insideBottomRight", fill: "#5c655f", fontSize: 14 }} />
           {decides.map((e) => (
             <ReferenceLine key={`d${e.id}`} x={e.t_alerte_s} stroke="#0d392a" strokeWidth={2}
-              label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
+              label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: e.t_alerte_s > 0.85 * chrono.duree_s ? "insideTopRight" : "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
           {rejoue && <ReferenceLine x={t} stroke="#f7785a" strokeWidth={2.5} />}
-          <Tooltip content={<InfoBulle rendu={(c) => <>{secondes(c.t)} · P(chute) <b>{c.p === null ? "pas encore connue" : pourcent(c.p)}</b></>} />} />
+          <Tooltip content={<InfoBulle rendu={(c) => <>{secondes(c.t)} · score <b>{c.p === null ? "pas encore connu" : score(c.p)}</b></>} />} />
           {/* invisible : garde les axes et le seuil tant qu'aucun point n'est connu */}
           <Line dataKey="axe" stroke="none" dot={false} activeDot={false} isAnimationActive={false} />
           <Line dataKey="p" type="linear" stroke="#0d392a" strokeWidth={3} dot={{ r: 3.5, fill: "#0d392a" }} isAnimationActive={false} />

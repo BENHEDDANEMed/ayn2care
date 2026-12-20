@@ -14,7 +14,8 @@ SOL = 100 + 1.75 * TORSE                                  # hauteur des cheville
 DEBOUT = [(0, 0, 0), (5, 0, 0)]                           # (temps, descente en troncs, angle du tronc)
 
 SCENARIOS = {
-    'assise': dict(nom='Assise brusque', points=DEBOUT + [(5.4, .8, 10), (16, .8, 10)],
+    # mouvement choisi pour que model.onnx s'inquiète vraiment : bascule rapide vers l'avant, puis la personne se redresse, assise
+    'assise': dict(nom='Assise brusque', points=DEBOUT + [(5.2, 1.2, 28), (6.7, 1.2, 28), (7.7, .5, 10), (16, .5, 10)],
                    montre="Le premier regard s'inquiète, le second annule."),
     'chute': dict(nom='Chute', points=DEBOUT + [(5.8, 1.5, 85), (16, 1.5, 85)],
                   montre='La personne tombe et reste au sol.'),

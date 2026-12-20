@@ -7,7 +7,7 @@ export const PART_PASSEE = 80;   // le trait « maintenant » est toujours à 80
 const LARGEUR_BLOC = 15;         // largeur minimale d'un bloc lisible, en % de la frise
 export const FENETRES = { "1 h": 3600, "4 h": 4 * 3600, "12 h": 12 * 3600 };
 const PAS = { 3600: 600, [4 * 3600]: 1800, [12 * 3600]: 7200 };
-const GRAVITE = ["calme", "annule", "acquittee", "en_attente", "escaladee"]; // du moins au plus urgent
+const GRAVITE = ["calme", "annule", "impossible", "acquittee", "en_attente", "escaladee"]; // du moins au plus urgent
 const grave = (etat) => GRAVITE.indexOf(etat);
 
 /** Trie « 4 » avant « 12 », puis les noms. */
@@ -35,7 +35,7 @@ export function indicateurs(ev) {
   };
 }
 
-/** Un élément par événement, plus un par analyse terminée sans aucune descente (« Calme »).
+/** Un élément par événement, plus un par analyse terminée sans aucune descente (« Calme » ou « Non analysée »).
     Heure réelle : celle de l'alerte, ou celle de l'envoi pour une descente annulée. */
 export function elements(ev, analyses) {
   const envoi = Object.fromEntries(analyses.map((a) => [a.id, a.cree_le]));
@@ -43,7 +43,8 @@ export function elements(ev, analyses) {
   return [
     ...ev.map((e) => ({ t: e.alerte_le ?? envoi[e.analyse_id], chambre: e.chambre ?? "", etat: etatEvenement(e), texte: court(e.raison), analyse: e.analyse_id })),
     ...analyses.filter((a) => a.etat === "termine" && !avec.has(a.id))
-      .map((a) => ({ t: a.cree_le, chambre: a.chambre ?? "", etat: "calme", texte: "Calme", analyse: a.id })),
+      .map((a) => ({ t: a.cree_le, chambre: a.chambre ?? "", analyse: a.id,
+        ...(a.verdict === "analyse_impossible" ? { etat: "impossible", texte: "Non analysée" } : { etat: "calme", texte: "Calme" }) })),
   ].filter((x) => x.t).sort((a, b) => a.t - b.t);
 }
 
@@ -81,9 +82,9 @@ export function chambresPrioritaires(lignes, n) {
     .sort((a, b) => parChambre(a.chambre, b.chambre));
 }
 
-/** État actuel de chaque chambre déjà vue : alerte ouverte, constat à compléter, ou calme. */
+/** État actuel de chaque chambre déjà vue : alerte ouverte, constat à compléter, non analysée (dernière analyse impossible), ou calme. */
 export function chambres(el, ev) {
-  const etats = Object.fromEntries(el.filter((x) => x.chambre).map((x) => [x.chambre, "calme"]));
+  const etats = Object.fromEntries(el.filter((x) => x.chambre).map((x) => [x.chambre, x.etat === "impossible" ? "impossible" : "calme"])); // trié par heure : la dernière analyse compte
   for (const e of ev) {
     if (!e.chambre) continue;
     if (estOuverte(e)) etats[e.chambre] = "alerte";

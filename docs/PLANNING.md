@@ -1,5 +1,8 @@
 # Planning (proposition)
 
+> Document de départ, gardé comme trace. Depuis : B4, B8 et B9 ont été faits par Mohamed ([B8](B8_securite.md), [DOCKER.md](DOCKER.md)).
+> Les notifications Telegram / email, la caméra en direct et les rôles n'ont pas été faits.
+
 Durées à valider ensemble, en jours de travail. J1 = premier jour où B a reçu les fichiers du §9 de
 [CONTRAT.md](CONTRAT.md). La date de rendu n'est pas encore notée ici : **à compléter**, puis compter à rebours.
 

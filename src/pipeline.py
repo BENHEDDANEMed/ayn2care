@@ -13,12 +13,13 @@ import pathlib
 import numpy as np
 
 from src.decision.decider import Reglages, decider
-from src.preprocess.windows import WIN_S, make_windows
+from src.preprocess.windows import MIN_PRESENT, WIN_S, make_windows
 
 CLASSES = ['chute', 'au_sol_apres_chute', 's_asseoir', 'se_pencher_ramasser', 's_allonger_volontaire', 'autre']
 MODELE = pathlib.Path(__file__).resolve().parents[1] / 'models' / 'model.onnx'
 LOT = 256                                                   # fenêtres par appel au modèle
 FUSION_S = 3.0                                              # deux alertes plus proches que cela = le même incident (hypothèse)
+DUREE_MIN_S = 1.0                                            # en dessous, trop peu d'images pour conclure (hypothèse)
 
 
 class DetecteurDemo:
@@ -54,9 +55,26 @@ def charger_detecteur(chemin=MODELE):
     return det
 
 
-def _resume(evenements, courbe):
-    """Verdict de la vidéo, au format de la conception (§7.4)."""
+def completer(sk, fps):
+    """Clip plus court qu'une fenêtre -> (squelette complété au DÉBUT, nombre d'images ajoutées).
+    On répète la première pose visible, comme si la personne était restée immobile avant le clip : la fin, où se passe la
+    chute, n'est pas touchée. Mesures : docs/B3_erreurs.md. Clip trop court ou personne trop peu visible : rien n'est ajouté."""
+    n, w = len(sk), int(np.ceil(WIN_S * fps)) + 1              # + 1 : le second regard lit la fenêtre à l'image qui suit sa fin
+    vu = np.isfinite(sk[:, :, 0]).sum(1) >= 8
+    if n >= w or n < DUREE_MIN_S * fps or vu.mean() < MIN_PRESENT:
+        return sk, 0
+    k, j = w - n, int(vu.argmax())
+    out = np.concatenate([np.repeat(sk[j:j + 1], k, 0), sk])
+    out[:k + j] = sk[j]
+    return out, k
+
+
+def _resume(evenements, courbe, analysable=True):
+    """Verdict de la vidéo, au format de la conception (§7.4). Sans aucune fenêtre, on ne dit jamais « pas de chute »."""
     confirmes = [e for e in evenements if e['statut'] == 'confirme']
+    if not confirmes and not analysable:
+        return dict(verdict='analyse_impossible', debut_s=None, fin_s=None, confiance=None,
+                    explication=['clip trop court ou personne trop peu visible'], classe_la_plus_proche_sinon=None)
     if not confirmes:
         annules = [e['raison'] for e in evenements]
         return dict(verdict='pas_de_chute', debut_s=None, fin_s=None, confiance=None,
@@ -76,23 +94,27 @@ def analyser_squelette(sk, fps, size=None, detecteur=None, reglages=Reglages()):
     """Squelette brut (N,17,3) en pixels -> dict(duree_s, fps, courbe, evenements, resume, modele)."""
     detecteur = detecteur or charger_detecteur()
     sk = np.asarray(sk, np.float32)
-    fen = list(make_windows(sk, fps))
+    complet, ajout = completer(sk, fps)
+    fen, avance = list(make_windows(complet, fps)), ajout / fps
     courbe, evenements = [], []
     if fen:
         debut = np.array([a for a, _, _ in fen])
         centre = np.array([c for _, _, c in fen])
         X = np.stack([x for _, x, _ in fen])
         P = np.concatenate([detecteur.predict_proba(X[i:i + LOT]) for i in range(0, len(X), LOT)])
-        t_centre, t_dispo = centre / fps, debut / fps + WIN_S
-        evenements = decider(P, t_centre, t_dispo, sk, fps, size, reglages)
-        courbe = [dict(t=round(float(tc), 2), t_dispo=round(float(td), 2),
+        # au plus l'instant de la dernière image : sinon le second regard s'arrête avant de lire la dernière fenêtre
+        t_centre, t_dispo = centre / fps, np.minimum(debut / fps + WIN_S, (len(complet) - 1) / fps)
+        evenements = decider(P, t_centre, t_dispo, complet, fps, size, reglages)
+        for e in evenements:                                    # retour au temps du clip envoyé
+            e.update({k: round(max(0.0, e[k] - avance), 2) for k in ('debut_s', 'fin_s', 't_alerte_s')})
+        courbe = [dict(t=round(max(0.0, float(tc) - avance), 2), t_dispo=round(float(td) - avance, 2),
                        probas={k: round(float(v), 4) for k, v in zip(CLASSES, p)})
                   for tc, td, p in zip(t_centre, t_dispo, P)]
     for i, e in enumerate(evenements):
         e['numero'] = i
-    return dict(duree_s=round(len(sk) / fps, 2), fps=float(fps), n_fenetres=len(fen),
+    return dict(duree_s=round(len(sk) / fps, 2), fps=float(fps), n_fenetres=len(fen), complete_s=round(avance, 2),
                 couverture_squelette=round(float(np.isfinite(sk[:, :, 0]).any(1).mean()), 3) if len(sk) else 0.0,
-                courbe=courbe, evenements=evenements, resume=_resume(evenements, courbe),
+                courbe=courbe, evenements=evenements, resume=_resume(evenements, courbe, bool(fen)),
                 modele=dict(version=detecteur.version, sha256=detecteur.sha256))
 
 
@@ -104,7 +126,8 @@ def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, re
     Deux alertes à moins de FUSION_S : une seule, la plus sûre. Le suivi peut donner deux identifiants à la même
     personne pendant une chute, et le soignant ne se déplace qu'une fois."""
     detecteur = detecteur or charger_detecteur()
-    sur = lambda r: max((e['confiance'] for e in r['evenements'] if e['statut'] == 'confirme'), default=-1.0)
+    # d'abord la personne de l'alerte la plus sûre ; sans alerte, une personne analysée passe avant une personne qui ne l'est pas
+    sur = lambda r: (max((e['confiance'] for e in r['evenements'] if e['statut'] == 'confirme'), default=-1.0), r['n_fenetres'] > 0)
     res, montre = analyser_squelette(principale, fps, size, detecteur, reglages), principale
     evenements = [] if personnes else res['evenements']
     for sk in personnes.values():
@@ -119,7 +142,7 @@ def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, re
     gardes.sort(key=lambda e: e['t_alerte_s'])
     for i, e in enumerate(gardes):
         e['numero'] = i
-    res.update(evenements=gardes, resume=_resume(gardes, res['courbe']), n_personnes=len(personnes))
+    res.update(evenements=gardes, resume=_resume(gardes, res['courbe'], res['n_fenetres'] > 0), n_personnes=len(personnes))
     return res, montre
 
 
