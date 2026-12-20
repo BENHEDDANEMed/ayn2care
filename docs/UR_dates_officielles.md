@@ -47,6 +47,10 @@ Mêmes prédictions et mêmes règles que ci-dessus. Script : `scripts/ur_erreur
 
 ## Les 8 chutes non datées
 
-7 durent moins de 3 s, donc ne donnent aucune fenêtre : elles restent non évaluables (verdict « analyse impossible »
-prévu par Zineb). La huitième (fall-17, 3,2 s) n'a jamais été vue par le modèle final : elle est détectée, début
+7 durent moins de 3 s, donc ne donnent aucune fenêtre seules. Depuis la PR #14, l'application complète au début les
+clips de 1 à 3 s (`completer`, `src/pipeline.py`) : 5 de ces 7 chutes sont alors détectées, sur chacune des 3 graines
+(modèles réentraînés sans UR Fall, [B3_erreurs.md](B3_erreurs.md) §2). Le verdict « analyse impossible » ne reste que
+pour les clips de moins de 1 s ou à personne trop peu visible. Les dates officielles existent pour ces 7 chutes :
+les ajouter à `events.csv` permettrait de vérifier aussi l'instant annoncé (décision commune, comme pour les 22 autres).
+La huitième (fall-17, 3,2 s) n'a jamais été vue par le modèle final : elle est détectée, début
 annoncé à 1,47 s pour une chute officielle de 1,93 à 2,90 s.
