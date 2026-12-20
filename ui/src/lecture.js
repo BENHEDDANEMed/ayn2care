@@ -24,6 +24,7 @@ export function cadre({ size, points }) {
 
 /** Ce que le système savait à l'instant t. Une fenêtre centrée sur `t` n'est connue qu'à `t_dispo`, 1,5 s plus tard. */
 export function etape({ courbe, evenements }, seuil, t) {
+  if (!courbe.length && !evenements.length) return { texte: "Non analysé", etat: "suspect" };
   let e = { texte: "Rien à signaler", etat: "calme" };
   let avant = -1; // fin de l'événement précédent : ses fenêtres ne comptent pas pour le suivant
   for (const ev of [...evenements].sort((a, b) => a.t_alerte_s - b.t_alerte_s)) {

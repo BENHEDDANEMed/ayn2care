@@ -33,7 +33,7 @@ def test_chaque_raison_du_decider_a_sa_phrase():
     chaines = set(re.findall(r"'([^'\n]*)'", corps)) - {'confirme', 'annule', 'calme', 'candidat', 'au_sol', 'right'}
     raisons = {c.replace('’', "'") for c in chaines if ' ' in c and c == c.strip()}
     js = (ROOT / 'ui/src/textes.js').read_text('utf-8'); table = js[js.index('RAISONS = {'):js.index('PREFIXE_ANNULEE')]
-    connues = set(re.findall(r'^  "([^"]+)": \[', table, re.M)) - {'aucune descente suspecte'}        # celle-ci vient de pipeline.py
+    connues = set(re.findall(r'^  "([^"]+)": \[', table, re.M)) - {'aucune descente suspecte', 'clip trop court ou personne trop peu visible'}   # celles-ci viennent de pipeline.py
     assert raisons == connues, raisons ^ connues
 
 # --- ajouts d'API ---

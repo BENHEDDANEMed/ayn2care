@@ -2,7 +2,7 @@
 import sys, pathlib, numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / 'tests'))
 import src.preprocess.pose as pose
-from src.pipeline import DetecteurDemo, analyser, analyser_personnes
+from src.pipeline import DetecteurDemo, analyser, analyser_personnes, analyser_squelette, completer
 from test_decider import scene, CHUTE, DEBOUT, FPS
 
 SOIGNANT = scene(DEBOUT + [(16, 0, 0)])
@@ -31,7 +31,28 @@ def test_deux_chutes_eloignees_donnent_deux_alertes():
 
 def test_video_sans_personne():
     vide = np.full((150, 17, 3), np.nan, np.float32); res, _ = jouer({}, vide)
-    assert res['resume']['verdict'] == 'pas_de_chute' and res['n_personnes'] == 0 and res['courbe'] == []
+    assert res['resume']['verdict'] == 'analyse_impossible' and res['n_personnes'] == 0 and res['courbe'] == []
+
+def test_rien_analyse_ne_veut_pas_dire_pas_de_chute():
+    court = scene(DEBOUT + [(16, 0, 0)])[:int(.8 * FPS)]; cache = scene(DEBOUT + [(16, 0, 0)])[:30]; cache[:20] = np.nan
+    for sk in (court, cache, court[:0]):
+        r = analyser_squelette(sk, FPS, None, DetecteurDemo())
+        assert r['n_fenetres'] == 0 and r['complete_s'] == 0 and r['resume']['verdict'] == 'analyse_impossible', r['resume']
+
+def test_une_personne_analysee_suffit_pour_conclure():
+    vide = np.full_like(SOIGNANT, np.nan); res, montre = jouer({1: vide, 2: SOIGNANT}, vide)
+    assert res['resume']['verdict'] == 'pas_de_chute' and montre is SOIGNANT
+
+def test_clip_court_complete_au_debut():
+    sk = scene(CHUTE)[int(4.4 * FPS):int(6.6 * FPS)]; n = len(sk); complet, k = completer(sk, FPS)
+    assert k == 46 - n and len(complet) == 46 and (complet[:k] == sk[0]).all() and (complet[k:] == sk).all()
+    sk2 = sk.copy(); sk2[:3] = np.nan; c2, _ = completer(sk2, FPS); assert (c2[:k + 3] == sk[3]).all()
+    long, k = completer(scene(CHUTE), FPS); assert k == 0 and len(long) == len(scene(CHUTE))
+
+def test_chute_dans_un_clip_court_datee_dans_le_clip():
+    sk = scene(CHUTE)[int(4.4 * FPS):int(6.6 * FPS)]; r = analyser_squelette(sk, FPS, None, DetecteurDemo())
+    assert r['resume']['verdict'] == 'chute' and r['complete_s'] > 0 and r['duree_s'] == round(len(sk) / FPS, 2)
+    e, = r['evenements']; assert 0 <= e['debut_s'] <= e['t_alerte_s'] <= r['duree_s'] and all(0 <= c['t'] <= c['t_dispo'] <= r['duree_s'] + .01 for c in r['courbe'])
 
 def test_analyser_garde_le_squelette_de_la_chute():
     r = resident(); avant = pose.extract_video

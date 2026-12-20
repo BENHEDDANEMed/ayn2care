@@ -25,6 +25,9 @@ describe("Textes", () => {
     const a = { verdict: "chute", debut_s: 5, explication: ["au sol, immobile"], chambre: "12" };
     expect(troisReponses(a, [ev(1)])).toEqual(["Chute détectée à 5,0 s", "La personne est au sol et ne bouge plus.", "Allez voir la chambre 12."]);
     expect(troisReponses({ ...a, verdict: "pas de chute", explication: ["aucune descente suspecte"] }, [])[2]).toBe("Rien à faire.");
+    const impossible = troisReponses({ verdict: "analyse_impossible", explication: ["clip trop court ou personne trop peu visible"] }, []);
+    expect(impossible[0]).toBe("Analyse impossible");
+    expect(impossible.join(" ")).not.toMatch(/Rien à faire|Pas de chute/);
     expect(erreurAnalyse("module manquant pour lire une vidéo : imageio")[0]).toContain("module");
   });
   it("met les alertes escaladées d'abord, puis les plus anciennes", () => {
@@ -56,6 +59,13 @@ describe("Poste de nuit", () => {
     expect(d.droite).toBeLessThanOrEqual(80);
     expect(reperes.length).toBeGreaterThan(2);
   });
+  it("n'affiche jamais « Calme » pour une analyse impossible", () => {
+    const a = (id, cree_le, verdict) => ({ id, cree_le, verdict, chambre: "4", etat: "termine" });
+    const el = elements([], [a("x", 10, "analyse_impossible")]);
+    expect(el[0]).toMatchObject({ etat: "impossible", texte: "Non analysée" });
+    expect(chambres(el, [])).toEqual([{ nom: "4", etat: "impossible" }]);
+    expect(chambres(elements([], [a("x", 10, "analyse_impossible"), a("y", 20, "pas_de_chute")]), [])[0].etat).toBe("calme");
+  });
   it("donne l'état de chaque chambre et compte les raisons", () => {
     const e = [ev(1, { alerte_le: 1, ack_le: 2, chambre: "4" }), ev(2, { alerte_le: 3, chambre: "4" }), ev(3, { alerte_le: 1, ack_le: 2, chambre: "5" }),
       ev(4, { alerte_le: 1, ack_le: 2, chambre: "12", verdict_soignant: "autre" }), ev(5, { statut: "annule", raison: "la personne s'est relevée", chambre: "7" })];
@@ -76,6 +86,9 @@ describe("Lecteur", () => {
   it("passe directement à la décision quand le modèle n'a rien vu, et dit quand l'alerte est annulée", () => {
     expect([6.9, 7].map((t) => a({ ...chrono, courbe: [f(2, 0), f(4, 0.1)] }, t))).toEqual(["Rien à signaler", "Au sol : alerte"]);
     expect(a({ ...chrono, evenements: [ev(1, { statut: "annule", raison: "la personne s'est relevée", t_alerte_s: 7 })] }, 8)).toBe("Relevée : alerte annulée");
+  });
+  it("ne dit pas « Rien à signaler » quand rien n'a été analysé", () => {
+    expect(a({ courbe: [], evenements: [] }, 0)).toBe("Non analysé");
   });
   it("laisse vides les points absents ou peu fiables, et reste dans les images existantes", () => {
     const d = { fps: 2, size: null, points: [[[10, 20, 0.9], [null, null, null]], [[30, 60, 0.1], [50, 60, 1]]] };

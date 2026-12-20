@@ -11,7 +11,7 @@ import { chambres, chambresPrioritaires, elements, FENETRES, frise, indicateurs,
 import { court, duree, estOuverte, etatEvenement, heure, lieu, parUrgence, pluriel } from "../textes.js";
 
 const BLOCS = {
-  calme: ["Calme", "bg-ciel"], annule: ["Annulée", "bg-lavande"], acquittee: ["Prise en charge", "bg-citron"],
+  calme: ["Calme", "bg-ciel"], annule: ["Annulée", "bg-lavande"], impossible: ["Non analysée", "bg-ambre"], acquittee: ["Prise en charge", "bg-citron"],
   en_attente: ["Alerte", "bg-sapin text-white"], escaladee: ["Alerte", "bg-sapin text-white"],
 };
 
@@ -72,7 +72,7 @@ function Frise({ el }) {
       <EnTete titre="La nuit, chambre par chambre" sousTitre={`Heures réelles, chambres fictives${cachees > 0 ? ` · ${visibles.length} sur ${lignes.length}` : ""}`}
         droite={<>
           <ul className="flex flex-wrap gap-x-4 gap-y-1 self-center text-[0.86rem] text-gris vue:max-xl:hidden">
-            {["en_attente", "acquittee", "annule", "calme"].map((k) => (
+            {["en_attente", "acquittee", "annule", "impossible", "calme"].map((k) => (
               <li key={k} className="flex items-center gap-1.5"><span className={`size-3 rounded ${BLOCS[k][1]}`} />{BLOCS[k][0]}</li>))}
           </ul>
           <Segment nom="Période affichée" options={Object.fromEntries(Object.keys(FENETRES).map((k) => [k, k]))} valeur={fenetre} onChange={setFenetre} />
@@ -157,7 +157,7 @@ function Journal({ ev }) {
   );
 }
 
-const ETATS_CHAMBRE = { calme: ["Calme", "bg-sapin text-white"], constat: ["Constat", "bg-citron"], alerte: ["Alerte", "bg-corail"] };
+const ETATS_CHAMBRE = { calme: ["Calme", "bg-sapin text-white"], constat: ["Constat", "bg-citron"], impossible: ["À vérifier", "bg-ambre"], alerte: ["Alerte", "bg-corail"] };
 function Chambres({ el, ev }) {
   const liste = chambres(el, ev);
   const calmes = liste.filter((c) => c.etat === "calme").length;

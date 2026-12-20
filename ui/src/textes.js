@@ -13,6 +13,7 @@ export const RAISONS = {
   "ne se redresse pas, hauteur incertaine": ["Descente brusque, la personne ne se redresse pas. À vérifier.", "Allongée"],
   "la personne s'est relevée": ["La personne s'est relevée. Pas d'alerte.", "Relevée"],
   "descente faible (assise ou penchée)": ["La personne s'est assise ou penchée. Pas d'alerte.", "Assise"],
+  "clip trop court ou personne trop peu visible": ["Le clip est trop court, ou la personne n'est pas assez visible.", "Non analysée"],
   "aucune descente suspecte": ["Aucune descente suspecte n'a été vue.", "Calme"],
 };
 const PREFIXE_ANNULEE = "alerte du modèle annulée : ";
@@ -64,6 +65,8 @@ export function troisReponses(analyse, evenements) {
       !analyse.chambre ? "Allez voir la personne." : ou.startsWith("Chambre") ? `Allez voir la c${ou.slice(1)}.` : `Allez voir : ${ou}.`,
     ];
   }
+  if (analyse.verdict === "analyse_impossible")
+    return ["Analyse impossible", `${phrase(analyse.explication[0])} Une chute reste possible.`, "Vérifiez sur place, puis envoyez une vidéo plus longue."];
   return [evenements.length ? "Descente vérifiée, pas de chute" : "Pas de chute",
     [...new Set(analyse.explication.map(phrase))].join(" "), "Rien à faire."];
 }

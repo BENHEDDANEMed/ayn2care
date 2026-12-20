@@ -78,7 +78,8 @@ class Store:
 
     def analyses(self):
         with self.cx() as c:
-            return [dict(r) for r in c.execute('SELECT id, cree_le, source, etat, erreur, chambre, titre FROM analyses'
+            return [dict(r) for r in c.execute('SELECT id, cree_le, source, etat, erreur, chambre, titre,'
+                                                " json_extract(resultat, '$.resume.verdict') AS verdict FROM analyses"
                                                 ' ORDER BY cree_le DESC')]
 
     # --- événements (avec la chambre et le titre de leur analyse) ---

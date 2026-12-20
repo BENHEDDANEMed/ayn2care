@@ -81,12 +81,12 @@ function CourbeChute({ chrono, seuil, t, rejoue, aller }) {
           {decides.map((e) => (
             // une descente d'une seule fenêtre reste visible
             <ReferenceArea key={`z${e.id}`} x1={e.debut_s} x2={Math.max(e.fin_s, e.debut_s + 0.3)} fill={e.statut === "annule" ? "#b6a8fc" : "#c5f037"} fillOpacity={0.5} />))}
-          <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, 0)} s`} tickCount={7} axisLine={false} tickLine={false} />
+          <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, chrono.duree_s < 6 ? 1 : 0)} s`} tickCount={7} axisLine={false} tickLine={false} />
           <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={pourcent} axisLine={false} tickLine={false} />
           <ReferenceLine y={seuil} stroke="#5c655f" strokeDasharray="6 5" label={{ value: `seuil ${pourcent(seuil)}`, position: "insideBottomRight", fill: "#5c655f", fontSize: 14 }} />
           {decides.map((e) => (
             <ReferenceLine key={`d${e.id}`} x={e.t_alerte_s} stroke="#0d392a" strokeWidth={2}
-              label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
+              label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: e.t_alerte_s > 0.85 * chrono.duree_s ? "insideTopRight" : "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
           {rejoue && <ReferenceLine x={t} stroke="#f7785a" strokeWidth={2.5} />}
           <Tooltip content={<InfoBulle rendu={(c) => <>{secondes(c.t)} · P(chute) <b>{c.p === null ? "pas encore connue" : pourcent(c.p)}</b></>} />} />
           {/* invisible : garde les axes et le seuil tant qu'aucun point n'est connu */}

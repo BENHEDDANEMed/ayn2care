@@ -45,6 +45,11 @@ def test_assis_sans_alerte():
     assert c.get(f'/v1/analyses/{a}').json()['verdict'] == 'pas_de_chute'
     assert c.get('/v1/events', params={'alerte': 'en_attente'}).json() == []
 
+def test_analyse_impossible_visible_partout():
+    c, _, _ = client(); a = envoyer(c, npz(scene(CHUTE)[:8])); b = envoyer(c, npz(scene(CHUTE)))
+    assert c.get(f'/v1/analyses/{a}').json()['verdict'] == 'analyse_impossible'
+    assert {x['id']: x['verdict'] for x in c.get('/v1/analyses').json()} == {a: 'analyse_impossible', b: 'chute'}
+
 def test_alarme_annulee_ne_peut_pas_etre_acquittee():
     c, _, _ = client(detecteur=ToujoursAlarme()); a = envoyer(c, npz(scene(DEBOUT + [(16, 0, 0)])))
     r = c.get(f'/v1/analyses/{a}').json(); assert r['verdict'] == 'pas_de_chute' and 'annulée' in r['explication'][0]

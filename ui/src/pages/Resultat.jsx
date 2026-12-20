@@ -43,7 +43,7 @@ function DeuxRegards({ chrono, seuil }) {
       </Carte>
       <Carte index={2}>
         <EnTete titre={<span className="flex items-center gap-2"><ListChecks className="size-5" aria-hidden />Second regard : les règles</span>} />
-        {!chrono.evenements.length && <p className="mt-3">Aucune descente à vérifier.</p>}
+        {!chrono.evenements.length && <p className="mt-3">{p === null ? "Rien à vérifier : aucune mesure." : "Aucune descente à vérifier."}</p>}
         {chrono.evenements.map((e) => (
           <div key={e.id} className="mt-3">
             {/* ici c'est la décision qui compte ; le suivi de l'alerte est sur la page Alertes */}
@@ -80,6 +80,7 @@ function Contenu({ id, a, chrono }) {
   const questions = ["Que s'est-il passé ?", "Qu'est-ce que cela veut dire ?", "Que faire ?"];
   return (
     <>
+      {a.complete_s > 0 && <Panne>Clip très court ({secondes(a.duree_s)}) : le modèle attend 3 s, le début a été complété. Résultat à vérifier.</Panne>}
       {a.couverture_squelette < COUVERTURE_FAIBLE && <Panne>La personne a été peu visible ({pourcent(a.couverture_squelette)} des images), résultat à vérifier.</Panne>}
       <Carte className="carte-sapin halo shrink-0">
         <dl className="grid gap-6 p-2 vue:px-2 vue:py-0.5 md:grid-cols-3 md:pr-28">
