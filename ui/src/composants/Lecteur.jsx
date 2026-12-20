@@ -104,8 +104,15 @@ function Commandes({ donnees, chrono, seuil, video }) {
   const l = useLecture(duree, donnees.fps, alerte ?? 0); // au repos : l'instant de la décision
   const [masquee, setMasquee] = useState(false);
   const [illisible, setIllisible] = useState(false);
-  const url = useMemo(() => (video ? URL.createObjectURL(video) : null), [video]); // lue depuis le disque, pas chargée en entier
-  useEffect(() => () => { if (url) URL.revokeObjectURL(url); }, [url]);
+  // lue depuis le disque, pas chargée en entier. Créée dans l'effet qui la libère : en développement, React lance
+  // les effets deux fois, et une adresse créée une seule fois (useMemo) serait libérée avant d'être lue.
+  const [url, setUrl] = useState(null);
+  useEffect(() => {
+    if (!video) return undefined;
+    const u = URL.createObjectURL(video);
+    setUrl(u);
+    return () => URL.revokeObjectURL(u);
+  }, [video]);
   const avecVideo = url && !illisible;
   const e = etape(chrono, seuil, l.t);
 
