@@ -73,7 +73,7 @@ Ce tableau ne contient pas la correction des clips courts. Précision = chutes d
 - Monter le seuil ne le remplace pas : à fausses alarmes égales (seuil 0,99), le second regard garde 14 points de rappel de plus [9 ; 19,5].
 
 **Ce qu'elles n'établissent pas**
-- **Le GRU n'est pas meilleur qu'une régression logistique** sur 33 grandeurs simples (hauteurs, vitesses, angle du tronc) : + 0,6 point de rappel [-4,0 ; + 5,4]. Avec le second regard, l'écart est de + 2,8 points [-0,8 ; + 6,8], toujours non établi.
+- **Le GRU n'est pas meilleur qu'une régression logistique** sur 55 grandeurs simples (hauteurs, vitesses, angle du tronc) : + 0,6 point de rappel [-4,0 ; + 5,4]. Avec le second regard, l'écart est de + 2,8 points [-0,8 ; + 6,8], toujours non établi.
 - GRU ou Transformer : pas de différence établie non plus.
 
 **Comment le défendre.** Avec 197 vidéos, la difficulté n'est pas le réseau : c'est la qualité du squelette et l'ambiguïté du geste. Le GRU reste raisonnable : meilleur classement des fenêtres sur Le2i (AUC 0,989 contre 0,973), aucune grandeur à choisir à la main. Mais sur UR Fall, la régression fait mieux (0,946 contre 0,877). Nous ne prétendons pas que l'apprentissage profond était nécessaire.
