@@ -97,8 +97,7 @@ def preparer():
         if subprocess.run([npm, 'ci', '--no-audit', '--no-fund'], cwd=UI).returncode:
             sys.exit("npm ci a échoué : vérifier la connexion Internet, fermer l'interface si elle est ouverte, puis relancer.")
         installe.touch()
-    if not (UI / 'public' / 'demo' / 'scenarios.json').exists():
-        subprocess.run([sys.executable, str(UI / 'demo' / 'scenarios.py')], cwd=RACINE)
+    subprocess.run([sys.executable, str(UI / 'demo' / 'scenarios.py')], cwd=RACINE)
     if not (RACINE / 'models' / 'model.onnx').exists():
         print('models/model.onnx absent : moteur de démonstration, signalé dans la page.')
     return npm

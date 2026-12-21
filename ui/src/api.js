@@ -62,10 +62,10 @@ export const qualifier = (id, verdict, commentaire) =>
 export const zones = (chambre) => appeler(`/v1/zones?chambre=${encodeURIComponent(chambre)}`);
 export const dessinerZones = (chambre, corps) => appeler(`/v1/zones?chambre=${encodeURIComponent(chambre)}`, { ...enJson(corps), method: "PUT" });
 
-// --- direct : une image, une réponse, puis l'image suivante. Aucune file d'attente, donc aucun retard qui s'accumule. ---
-export const ouvrirDirect = (options) => appeler("/v1/direct", enJson(options), 120000); // premier lancement : chargement du modèle de pose
-export const imageDirect = (id, t, image) => appeler(`/v1/direct/${id}/image?t=${t.toFixed(4)}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: image }, 10000);
-export const fermerDirect = (id) => appeler(`/v1/direct/${id}/fin`, { method: "POST", keepalive: true }, 20000);
+// --- caméras des chambres : le serveur les suit, la page ne fait que les montrer ---
+export const surveillance = () => appeler("/v1/surveillance");
+export const demarrerSurveillance = () => appeler("/v1/surveillance", { method: "POST" }, 60000);
+export const arreterSurveillance = () => appeler("/v1/surveillance/fin", { method: "POST" }, 20000);
 
 /** Un AVI que le navigateur ne lit pas -> MP4. Le serveur efface les deux fichiers. */
 export async function versMp4(fichier) {

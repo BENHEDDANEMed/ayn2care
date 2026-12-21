@@ -15,6 +15,7 @@ Lancer : uvicorn api.main:app --port 8000      puis ouvrir http://localhost:8000
 | GET     | /v1/settings                   | Réglages en vigueur |
 | PUT     | /v1/settings/alarm-budget      | Budget de fausses alarmes -> seuil |
 | GET,PUT | /v1/zones?chambre=             | Lit, sol... dessinés pour une chambre |
+| POST, GET | /v1/surveillance, et /fin | Caméras des chambres, simulées, suivies en même temps |
 | POST    | /v1/direct, puis /v1/direct/{id}/image?t= et /fin | Détection en direct, une image JPEG à la fois |
 | POST    | /v1/apercu                     | Vidéo illisible par le navigateur -> MP4, rien n'est gardé |
 | WS      | /v1/ws/alerts                  | Flux : alerte, escalade, accusé |
@@ -148,6 +149,8 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     store = Store(dossier / 'ayn2care.db')
     vivant = None if detecteur else ModeleVivant(modele, charger_detecteur)
     direct = dict(id=None, seance=None, vu=0.0, tracker=tracker)
+    chambres = dict(cameras=[], ids={}, arret=threading.Event(), fil=None)      # surveillance simulée de la clinique
+    verrou_chambres = threading.Lock()
     verrou_direct = threading.Lock()                            # une image à la fois : le suivi garde un état
     fil_direct = ThreadPoolExecutor(1, 'direct')                # toujours le même fil : PyTorch recrée ses propres fils pour chaque nouvel appelant (104 ms par image au lieu de 175)
 
@@ -180,6 +183,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         yield
         if tache:
             tache.cancel()
+        arreter_surveillance()
         fermer_direct()
         fil_direct.shutdown(wait=False)
 
@@ -388,17 +392,77 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
             if d is None or (id_ is not None and id_ != d) or (silencieuse and horloge() - direct['vu'] <= SILENCE_S):
                 return
             direct.update(id=None, seance=None)
+            enregistrer_seance(d, seance)
+
+    def enregistrer_seance(d, seance):
+        try:
+            res, sk, nouveaux = seance.terminer()
+            res['seuil_analyse'] = seance.R.seuil
+            np.savez_compressed(dossier / 'squelettes' / f'{d}.npz', sk=sk, idx=np.arange(len(sk)), fps=res['fps'],
+                                **(dict(size=seance.size) if seance.size else {}))
+            for e in nouveaux:
+                store.ajouter_evenement(d, e, horloge())
+            store.cloturer(d, res)
+        except Exception as ex:
+            journal.exception('direct %s', d)
+            store.echec(d, f'séance non enregistrée ({type(ex).__name__})')
+
+    def suivre_chambres(cameras, ids, arret):
+        """Toutes les chambres avancent sur la même horloge ; une alerte est enregistrée dès qu'elle est décidée."""
+        depart = time.perf_counter()
+        while not arret.is_set() and not all(c.fini for c in cameras):
+            for c in cameras:
+                if c.fini:
+                    continue
+                try:
+                    for e in c.avancer(time.perf_counter() - depart):
+                        store.ajouter_evenement(ids[c.chambre], e, horloge())
+                except Exception:                               # une caméra en panne n'arrête pas les autres
+                    journal.exception('chambre %s', c.chambre)
+                    c.fini = True
+                if c.fini:
+                    enregistrer_seance(ids[c.chambre], c.seance)
+            arret.wait(.04)
+        for c in cameras:
+            if not c.fini:
+                c.fini = True
+                enregistrer_seance(ids[c.chambre], c.seance)
+
+    def arreter_surveillance():
+        with verrou_chambres:
+            chambres['arret'].set()
+            if chambres['fil']:
+                chambres['fil'].join(10)
+
+    @app.post('/v1/surveillance', status_code=201)
+    def demarrer_surveillance():
+        """Une vraie personne filmée par chambre, rejouée à vitesse réelle. Relancer recommence depuis le début."""
+        from src.surveillance import ouvrir
+        arreter_surveillance()
+        with verrou_chambres:
             try:
-                res, sk, nouveaux = seance.terminer()
-                res['seuil_analyse'] = seance.R.seuil
-                np.savez_compressed(dossier / 'squelettes' / f'{d}.npz', sk=sk, idx=np.arange(len(sk)), fps=res['fps'],
-                                    **(dict(size=seance.size) if seance.size else {}))
-                for e in nouveaux:
-                    store.ajouter_evenement(d, e, horloge())
-                store.cloturer(d, res)
-            except Exception as ex:
-                journal.exception('direct %s', d)
-                store.echec(d, f'séance non enregistrée ({type(ex).__name__})')
+                cameras = ouvrir(en_service(), reglages(), store.zones)
+            except FileNotFoundError as ex:
+                raise HTTPException(503, 'enregistrements absents de ce poste (data/processed/skeletons)') from ex
+            ids = {c.chambre: uuid.uuid4().hex[:12] for c in cameras}
+            for c, id_ in ids.items():
+                store.nouvelle_analyse(id_, 'direct', horloge(), c, f'Caméra, chambre {c}')
+            arret = threading.Event()
+            fil = threading.Thread(target=suivre_chambres, args=(cameras, ids, arret), daemon=True, name='surveillance')
+            chambres.update(cameras=cameras, ids=ids, arret=arret, fil=fil)
+            fil.start()
+        return etat_surveillance()
+
+    @app.get('/v1/surveillance')
+    def etat_surveillance():
+        return dict(active=any(not c.fini for c in chambres['cameras']),
+                    chambres=[dict(chambre=c.chambre, analysis_id=chambres['ids'][c.chambre], fini=c.fini, **(c.vue or dict(t=0, size=None, pret=False, personnes=[])))
+                              for c in chambres['cameras']])
+
+    @app.post('/v1/surveillance/fin')
+    def finir_surveillance():
+        arreter_surveillance()
+        return etat_surveillance()
 
     @app.post('/v1/direct', status_code=201)
     async def ouvrir_direct(corps: Direct = Direct()):

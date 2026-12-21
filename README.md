@@ -4,7 +4,7 @@ EMSI · 5IASD · Sujet 16. Mohamed Benheddane (données, modèle) et Zineb Baqlo
 
 On envoie une vidéo. L'application suit le squelette de chaque personne, cherche une chute, donne son instant et prévient le soignant, qui répond « J'y vais » puis dit si l'alerte était juste. La vidéo est effacée après l'extraction ; seul le squelette est gardé.
 
-**Prototype universitaire, pas un dispositif médical.** Il analyse des vidéos envoyées et, en démonstration, une caméra en direct (une seule à la fois).
+**Prototype universitaire, pas un dispositif médical.** Il analyse des vidéos envoyées et surveille quatre chambres en direct (caméras simulées par de vrais enregistrements).
 
 ```text
 vidéo -> squelette (YOLO-pose + ByteTrack) -> fenêtres de 3 s -> GRU (ONNX) -> second regard -> API -> interface

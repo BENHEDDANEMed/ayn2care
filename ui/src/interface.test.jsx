@@ -262,14 +262,15 @@ describe("Direct", () => {
     const courbe = [{ t_dispo: 3, probas: { chute: 0.1, autre: 0.9 } }, { t_dispo: 3.5, probas: { chute: 0.8, autre: 0.2 } }];
     expect([2.9, 3, 3.6, 5].map((t) => actionA(courbe, t))).toEqual([null, "autre", "chute", null]);
   });
-  it("explique une caméra bloquée et permet de recommencer", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => [] })));
-    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: async () => { throw Object.assign(new Error("x"), { name: "NotAllowedError" }); } } });
+  it("montre toutes les chambres et fait ressortir celle qui a une chute", async () => {
+    const p = (etat) => [{ id: 1, etat, raison: null, scores: null, surface: null, points: Array.from({ length: 17 }, (_, i) => [i * 5, i * 9, 0.9]) }];
+    const mur = { active: true, chambres: [{ chambre: "101", t: 9, size: [320, 240], pret: true, fini: false, personnes: p("calme") }, { chambre: "102", analysis_id: "a2", t: 9, size: [320, 240], pret: true, fini: false, personnes: p("alerte") }] };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => (url.endsWith("/surveillance") ? mur : []) })));
     render(<MemoryRouter initialEntries={["/direct"]}><App /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole("button", { name: "Démarrer" }));
-    expect(await screen.findByText(/La caméra est bloquée/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Démarrer" })).toBeEnabled();
-    expect(fetch).not.toHaveBeenCalledWith("/api/v1/direct", expect.anything()); // aucune séance ouverte pour rien
+    expect(await screen.findByText("Chute détectée")).toBeInTheDocument();
+    expect(screen.getByText("Chambre 101")).toBeInTheDocument();
+    expect(screen.getAllByText("Rien à signaler").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Arrêter" })).toBeEnabled();
   });
 });
 

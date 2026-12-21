@@ -60,7 +60,7 @@ export default function Analyser() {
       <Titre titre="Analyser une vidéo" sousTitre="Le modèle regarde la descente, puis les règles vérifient comment elle se termine." />
       <Carte>
         <form className="grid gap-5 vue:gap-4" onSubmit={soumettre}>
-          <div><Segment nom="Que voulez-vous analyser ?" options={{ fichier: "Mon fichier", scenario: "Un scénario préparé" }} valeur={source} onChange={(v) => { setSource(v); setErreur(null); }} /></div>
+          <div><Segment nom="Que voulez-vous analyser ?" options={{ fichier: "Mon fichier", scenario: scenarios?.[0]?.reel ? "Un cas réel" : "Un scénario préparé" }} valeur={source} onChange={(v) => { setSource(v); setErreur(null); }} /></div>
           {source === "fichier" ? (
             <div>
               <label onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); choisir(e.dataTransfer.files[0]); }}
@@ -74,7 +74,7 @@ export default function Analyser() {
             </div>
           ) : (
             <fieldset>
-              <legend className="mb-3 text-gris">Squelettes synthétiques : mouvements dessinés par calcul, sans personne filmée.</legend>
+              <legend className="mb-3 text-gris">{scenarios?.[0]?.reel ? "Vraies personnes filmées (Le2i, UR Fall), sans l'image. Le modèle les a vues à l'entraînement : elles montrent son fonctionnement, pas sa performance." : "Squelettes synthétiques : mouvements dessinés par calcul, sans personne filmée."}</legend>
               {scenarios?.length === 0 && <Panne>Scénarios absents. Lancez <code>python ui/demo/scenarios.py</code>, puis rechargez la page.</Panne>}
               <div className="grid gap-3 sm:grid-cols-2 vue:grid-cols-5">
                 {scenarios?.map((s) => (

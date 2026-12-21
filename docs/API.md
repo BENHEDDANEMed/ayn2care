@@ -32,6 +32,8 @@ son SHA-256 est renvoyé par `/v1/model`.
 | POST | `/v1/events/{id}/feedback` `{"verdict": "vraie_chute"\|"fausse_alarme"\|"autre", "commentaire": "..."}` | Qualification ; `commentaire` facultatif (500 caractères au plus) : absent, le précédent est gardé |
 | GET, PUT | `/v1/settings`, `/v1/settings/alarm-budget` `{"fausses_alarmes_par_jour": 1}` | Budget -> seuil |
 | GET, PUT | `/v1/zones?chambre=` `{"w": 320, "h": 240, "surfaces": [{"classe": "lit", "polygone": [[x, y], ...]}], "analyse_id": "..."}` | Lit, canapé, chaise, fauteuil roulant, sol, dessinés pour une chambre (12 zones, 3 à 20 points, dans l'image). `analyse_id` facultatif : recalcule la description de cette analyse |
+| POST, GET | `/v1/surveillance` | Démarre, puis lit l'état des caméras des chambres : `active`, `chambres` (`chambre`, `analysis_id`, `t`, `personnes`, `fini`) ; 503 sans les enregistrements |
+| POST | `/v1/surveillance/fin` | Arrête ; chaque chambre est enregistrée comme une analyse |
 | POST | `/v1/direct` `{"chambre": "...", "titre": "..."}` | Ouvre une séance en direct -> `analysis_id` ; 409 si une autre est ouverte |
 | POST | `/v1/direct/{id}/image?t=` (corps : une image JPEG, 2 Mo au plus) | `personnes` (17 points, `etat`, `raison`, `scores` des 6 classes, `surface`), `evenements` nouveaux, `ms`, `fini` après 10 minutes |
 | POST | `/v1/direct/{id}/fin` | Enregistre la séance comme une analyse |
@@ -53,6 +55,9 @@ son SHA-256 est renvoyé par `/v1/model`.
   description, car le lit a pu être déplacé. `timeline` renvoie `zones`, celles qui ont servi.
 - **Plusieurs personnes** : chacune est décrite avec son propre squelette. Seul le squelette montré est gardé, donc un dessin
   fait après coup ne recalcule que les événements de cette personne.
+- **Surveillance (`src/surveillance.py`)** : une caméra simulée par chambre, vraie personne filmée (Le2i) rejouée à vitesse réelle, pose déjà
+  extraite. Le serveur détecte et alerte même si aucune page n'est ouverte. Toutes les images sont lues dans l'ordre, même si le poste
+  est chargé. Le modèle a vu ces vidéos à l'entraînement : fonctionnement montré, pas performance.
 - **Direct (`src/direct.py`)** : même modèle, mêmes fenêtres et même second regard que pour un fichier ; un test vérifie que les deux
   donnent le même verdict. `etat` : `calme`, `descente` (signe géométrique immédiat, jamais une alerte), `verification`,
   `alerte`, `annule`. L'image suivante part après la réponse : aucun retard ne s'accumule. HTTP plutôt que WebSocket : la clé

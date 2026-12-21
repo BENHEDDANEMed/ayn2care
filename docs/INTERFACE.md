@@ -32,8 +32,8 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 | `src/nuit.js` | Calculs d'affichage du Poste de nuit (fonctions pures) |
 | `src/lecture.js` | Calculs du lecteur (points visibles, étape connue à l'instant t) et vidéo gardée dans l'onglet |
 | `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Lecteur` (vidéo, squelette, courbe), `Plan` (zones dessinées), `Scene` (squelette et cadre sur l'image), `Soignant`, `ui` (cartes, pastilles) |
-| `src/pages/` | `Poste` (accueil), `Direct` (caméra ou vidéo jouée en direct), `Analyser`, `Resultat`, `Zones` (dessiner le lit et le sol), `Alertes` |
-| `demo/scenarios.py` | Cinq squelettes synthétiques, écrits dans `public/demo/` (non versionné) |
+| `src/pages/` | `Poste` (accueil), `Direct` (les quatre chambres), `Analyser`, `Resultat`, `Zones` (dessiner le lit et le sol), `Alertes` |
+| `demo/scenarios.py` | Cinq cas réels (Le2i, UR Fall) si `data/processed/` est là, sinon cinq squelettes synthétiques ; écrits dans `public/demo/` (non versionné) |
 | `Dockerfile`, `nginx/` | Image de production : fichiers statiques et relais `/api` (voir [DOCKER.md](DOCKER.md)) |
 
 ## Pourquoi ces choix
@@ -50,10 +50,9 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 - **« Résultat à vérifier » sous 60 % d'images avec une personne visible** : choix d'affichage (`COUVERTURE_FAIBLE`), pas une mesure.
 - **Couleur toujours doublée d'un mot**, police embarquée (Plus Jakarta Sans, licence OFL) : l'interface marche sans Internet.
 - **Squelette dessiné sur la vraie vidéo**, avec un cadre et le nom de l'action. Le cadre entoure les points visibles : ce n'est pas la boîte du détecteur. Sans vidéo (page rechargée), fond bleu nuit et bouton « Rouvrir la vidéo ».
-- **Direct : l'image montrée est celle qui vient d'être analysée**, pas la plus récente. Le dessin tombe donc juste, avec environ un dixième de seconde de retard.
+- **Chambres en direct** : quatre caméras simulées, suivies en même temps par le serveur. La page montre seulement le squelette ; la chambre concernée change de couleur et le panneau urgent s'ouvre.
 - **Panneau urgent** (`Urgence.jsx`) : une nouvelle alerte s'affiche une fois en grand, avec son heure. « J'ai vu » la réduit au bandeau sans arrêter l'escalade ; seul « J'y vais » la prend en charge. Le panneau revient si l'alerte est escaladée.
 - **AVI** : si le navigateur ne lit pas la vidéo, le serveur en renvoie une copie MP4 et n'en garde rien.
-- **Reconnexion** : si l'API redémarre pendant le direct, une nouvelle séance s'ouvre toute seule.
 - **Zones dessinées à la main, une fois par chambre** : la caméra est fixe, un modèle de plus n'est donc pas nécessaire. On ajoute une forme, puis on tire ses quatre coins (souris, doigt ou flèches du clavier). La photo de la chambre reste dans le navigateur.
 - **La position précise l'alerte, elle ne l'annule jamais** : « allongée sur le lit » aide à trier, mais une chute du lit ou sur le lit reste une chute. L'effet sur les fausses alarmes n'est pas mesuré : il faudra dessiner les zones des vraies vidéos.
 
