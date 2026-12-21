@@ -6,7 +6,7 @@ import { definirCle } from "../api.js";
 import { useDonnees } from "../donnees.jsx";
 import { BANDEAU_DEMO, estOuverte, parUrgence, pluriel } from "../textes.js";
 import { Panne } from "./ui.jsx";
-import Urgence, { PastilleAlerte, useVues } from "./Urgence.jsx";
+import Urgence, { BarreAlerte, PastilleAlerte, useVues } from "./Urgence.jsx";
 
 const LIENS = [
   { vers: "/", nom: "Poste de nuit", icone: LayoutDashboard },
@@ -42,7 +42,7 @@ export function Titre({ titre, onglet = titre, sousTitre, children }) {
     <header className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-3 vue:flex-nowrap">
       <div className="md:mr-auto vue:shrink-0">
         <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">{titre}</h1>
-        <p className="text-gris">{sousTitre}</p>
+        <div className="text-gris">{sousTitre}</div>
       </div>
       {sante?.demo && (
         <p className="flex items-center gap-2.5 rounded-2xl bg-[#e2e5d8] px-4 py-2 text-[0.85rem] leading-snug pile:max-w-[27rem]">
@@ -91,19 +91,23 @@ export default function Cadre({ children }) {
   const { sante, evenements, panne, message, cleRequise } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
   const [nouvelles, voir, rouvrir] = useVues(ouvertes);
-  const urgence = nouvelles.length > 0 && pathname !== "/alertes"; // cette page montre déjà tout
+  // la page d'une analyse montre déjà sa propre alerte : seules les autres y sont annoncées, sur une barre fine qui ne cache rien
+  const analyse = pathname.match(/^\/analyses\/([^/]+)$/)?.[1];
+  const autres = (l) => (analyse ? l.filter((e) => e.analyse_id !== analyse) : l);
+  const urgence = autres(nouvelles).length > 0 && pathname !== "/alertes"; // cette page montre déjà tout
   return (
     <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
       <Navigation ouvertes={ouvertes.length} />
       <main ref={main} tabIndex={-1} className="outline-none! flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2 vue:gap-3 vue:overflow-y-auto vue:py-3 vue:pr-4">
+        {urgence && analyse && <BarreAlerte alertes={autres(ouvertes)} voir={voir} />}
         {cleRequise && <CleAcces />}
         {panne && <Panne>{panne} <span className="font-normal">Lancez <b>demarrer.cmd</b> si ce n'est pas fait. La page se reconnecte toute seule.</span></Panne>}
         {sante?.modele_erreur && <Panne>Nouveau modèle refusé : {sante.modele_erreur}. <span className="font-normal">Le précédent reste en service.</span></Panne>}
         {children}
       </main>
-      <AnimatePresence>{urgence && <Urgence key="urgence" nouvelles={nouvelles} voir={voir} />}</AnimatePresence>
+      <AnimatePresence>{urgence && !analyse && <Urgence key="urgence" nouvelles={nouvelles} voir={voir} />}</AnimatePresence>
       {/* l'accueil et la page Alertes montrent déjà les alertes ouvertes */}
-      <AnimatePresence>{ouvertes.length > 0 && !urgence && !["/", "/alertes"].includes(pathname) && <PastilleAlerte key="pastille" ouvertes={ouvertes} rouvrir={rouvrir} />}</AnimatePresence>
+      <AnimatePresence>{autres(ouvertes).length > 0 && !urgence && !["/", "/alertes"].includes(pathname) && <PastilleAlerte key="pastille" ouvertes={autres(ouvertes)} rouvrir={rouvrir} />}</AnimatePresence>
       <div aria-live="polite" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 md:bottom-8">
         {message && <p className="rounded-full bg-[#101a14] px-5 py-3 font-semibold text-white shadow-xl">{message}</p>}
       </div>

@@ -1,12 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { etapeA, evenementA, fenetreA, placer, principal, regles, reperes, voisins } from "./analyse.js";
 import App from "./App.jsx";
 import CarteAlerte from "./composants/CarteAlerte.jsx";
 import { FournisseurDonnees } from "./donnees.jsx";
 import { actionA, boite, borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
 import { FILTRES, situation } from "./pages/Direct.jsx";
-import { actions, bandes, bilan, moments, sommet, vitesses } from "./mouvement.js";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
 import { duree, erreurAnalyse, lieu, parUrgence, phrase, position, secondes, troisReponses } from "./textes.js";
 
@@ -133,37 +133,78 @@ describe("Lecteur", () => {
     Object.assign(URL, { createObjectURL: () => "blob:v", revokeObjectURL: () => {} });
     render(<MemoryRouter initialEntries={["/analyses/y"]}><App /></MemoryRouter>);
     expect(await screen.findByLabelText("Vidéo de la scène")).toHaveAttribute("src", "blob:v");
+    fireEvent.click(screen.getByRole("tab", { name: "Étapes" }));
     const mesure = (nom) => screen.getByText((_, el) => el.tagName === "DT" && el.textContent.startsWith(nom)).nextSibling.textContent;
-    expect([mesure("Inclinaison du tronc"), mesure("Descente du bassin"), mesure("Tronc droit"), mesure("Au sol")]).toEqual(["80°", "1,4", "non", "oui"]); // à la décision
+    const ouvrirEtape = (n) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^Étape ${n} `) }));
+    expect([mesure("Tronc droit"), mesure("Au sol")]).toEqual(["non", "oui"]); // à la décision : étape 6
+    ouvrirEtape(5);
+    expect([mesure("Inclinaison du tronc"), mesure("Descente du bassin")]).toEqual(["80°", "1,4"]);
     fireEvent.change(screen.getByLabelText("Instant de la scène"), { target: { value: "2" } });
-    expect([mesure("Inclinaison du tronc"), mesure("Au sol"), mesure("Score de chute")]).toEqual(["5°", "non", "inconnu"]); // aucune fenêtre connue avant 3,5 s
+    expect(screen.getByText("Pas encore 3 secondes")).toBeInTheDocument(); // étape 3 : aucune fenêtre connue avant 3,5 s
+    ouvrirEtape(6);
+    expect([mesure("Au sol"), mesure("Score de chute")]).toEqual(["non", "non disponible"]);
+    ouvrirEtape(2);
     expect(screen.getByText(/12 points sur 17 · confiance 80/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Décision" }));
+    expect(screen.getByText("Pas encore de décision")).toBeInTheDocument();
     cleanup(); vi.unstubAllGlobals();
   });
 });
 
-describe("Analyse du mouvement", () => {
-  const donnees = { fps: 2, mesures: { angle: [5, null, 80, 70], descente: [0, 0, 1, 1.2], immobile: [null, false, false, true], regles: {} } };
-  const courbe = [{ t: 1, t_dispo: 1, probas: { chute: 0.2, autre: 0.8 } }, { t: 2, t_dispo: 1.5, probas: { chute: 0.9, autre: 0.1 } }];
-  it("mesure la vitesse sans inventer de valeur quand le squelette manque", () => {
-    expect(vitesses([0, 0.5, null, 1], 2)).toEqual([null, 1, null, null]);
-    expect(sommet([null, null], 2)).toBeNull();
-    const b = bilan(donnees);
-    expect([b.vitesse, b.angle, b.descente]).toEqual([{ valeur: 2, t: 1 }, { valeur: 80, t: 1 }, { valeur: 1.2, t: 1.5 }]);
-    expect(b.immobile).toEqual({ valeur: 0.5, part: 1 / 3 });
+describe("Page d'analyse", () => {
+  const p = (chute) => ({ chute, autre: 1 - chute });
+  const courbe = [{ t: 1.5, t_dispo: 3, probas: p(0.2) }, { t: 2, t_dispo: 3.5, probas: p(0.9) }];
+  const e = { id: 1, debut_s: 2, fin_s: 2.5, t_alerte_s: 5, statut: "confirme", raison: "ne se redresse pas, hauteur incertaine", confiance: 0.9 };
+  it("place chaque repère à l'instant où le système le savait", () => {
+    const l = reperes({ courbe, evenements: [e] }, 0.5);
+    expect(l.map((r) => [r.texte, r.t, r.connu])).toEqual([["Chute", 2, 5], ["Descente suspecte", 3.5, 3.5], ["Alerte décidée", 5, 5]]);
+    expect(reperes({ courbe, evenements: [{ ...e, statut: "annule" }] }, 0.95).map((r) => r.texte)).toEqual(["Descente", "Alerte annulée"]); // le modèle n'a rien signalé
+    expect(voisins(l, 3.5)).toEqual({ avant: 2, apres: 5 });
+    expect(voisins(l, 5)).toEqual({ avant: 3.5, apres: null });
   });
-  it("classe les mouvements et place chaque fenêtre, un trou reste un trou", () => {
-    expect(actions(courbe).map((a) => a.classe)).toEqual(["chute", "autre"]);
-    expect(actions([])).toEqual([]);
-    expect(bandes(courbe, 4).map((x) => [x.gauche, x.largeur])).toEqual([[12.5, 25], [37.5, 25]]);
-    const [, , c, d] = bandes([1, 2, 3, 8].map((t) => ({ t })), 10);
-    expect(c.gauche + c.largeur).toBeLessThan(d.gauche);
+  it("ne superpose jamais deux étiquettes", () => {
+    const l = placer(reperes({ courbe, evenements: [e] }, 0.5), 6, 320);
+    for (const a of l) for (const b of l) if (a !== b && a.ligne === b.ligne) expect(Math.abs(a.x - b.x)).toBeGreaterThan(80);
+    expect(Math.max(...l.map((r) => r.x))).toBeLessThan(320);
   });
-  it("range les moments dans l'ordre, avec ou sans alerte", () => {
-    const e = { id: 1, t_alerte_s: 1.8, statut: "confirme", raison: "au sol, immobile" };
-    expect(moments({ courbe, evenements: [e] }, 0.5, donnees).map((m) => [m.t, m.type])).toEqual([[1, "vitesse"], [1, "angle"], [1.5, "modele"], [1.8, "decision"]]);
-    expect(moments({ courbe, evenements: [] }, 0.95, null).map((m) => m.type)).toEqual(["score"]);
-    expect(moments({ courbe: [], evenements: [] }, 0.5, null)).toEqual([]);
+  it("dit quelle règle a tranché, d'après la raison de l'API", () => {
+    const m = { vus: 15, angle: 73, descente: 0.4 };
+    const r = { angle_droit: 30, descente_sol: 1 };
+    const tranche = (o) => { const l = regles({ ...e, ...o }, m, r); return [l.findIndex((x) => x.tranche) + 1, l.map((x) => x.reponse)]; };
+    expect(tranche({})).toEqual([4, [true, false, false, true]]);
+    expect(tranche({ raison: "au sol, immobile" })).toEqual([3, [true, false, true, null]]);
+    expect(tranche({ statut: "annule", raison: "la personne s'est relevée" })).toEqual([2, [true, true, null, null]]);
+    expect(tranche({ raison: "squelette perdu après une descente", confiance: 0 })).toEqual([1, [false, null, null, null]]);
+    expect(regles({ ...e, raison: "glissade lente : au sol et immobile", confiance: 0 }, m, r)).toHaveLength(1);
+    expect(regles(e, null, null)[1].mesure).toBe("mesure non disponible");
+  });
+  it("n'écrit jamais un score de 0 quand il n'y a pas de mesure, ni quand les règles ont décidé seules", async () => {
+    const page = async (a, chrono) => {
+      const corps = { "/api/v1/analyses/z": { analysis_id: "z", etat: "termine", explication: [], couverture_squelette: 0.7, duree_s: 6, ...a },
+        "/api/v1/analyses/z/timeline": { courbe: [], evenements: [], seuil: 0.5, seuil_analyse: 0.5, duree_s: 6, ...chrono }, "/api/v1/analyses/z/squelette": { fps: 2, size: [320, 240], points: [] } };
+      vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => corps[url] ?? [] })));
+      render(<MemoryRouter initialEntries={["/analyses/z"]}><App /></MemoryRouter>);
+      await screen.findByText("1. Le modèle");
+    };
+    await page({ verdict: "analyse_impossible", explication: ["clip trop court ou personne trop peu visible"] });
+    expect(screen.getAllByText("non disponible").length).toBeGreaterThan(2);
+    expect(screen.queryByText("Aucune")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: "Décision" }));
+    expect(screen.getByText("Aucune décision possible")).toBeInTheDocument();
+    cleanup();
+    await page({ verdict: "chute", debut_s: 2, explication: ["glissade lente : au sol et immobile"] },
+      { courbe: [{ t: 1, t_dispo: 2.5, probas: { chute: 0, autre: 1 } }], evenements: [{ ...e, confiance: 0, raison: "glissade lente : au sol et immobile", alerte: "acquittee", ack_par: "Sami" }] });
+    expect(screen.getByText("Les règles ont décidé seules.")).toBeInTheDocument();
+    expect(screen.getByText("Prise en charge par Sami")).toBeInTheDocument();
+    cleanup(); vi.unstubAllGlobals();
+  });
+  it("suit l'étape en cours et ne montre aucun score du futur", () => {
+    const a = (vus, t, etat = "calme", texte = "") => etapeA({ vus, fenetre: fenetreA(courbe, t), etat: { etat, texte } });
+    expect([a(0, 1), a(12, 1), a(12, 3), a(12, 4, "suspect", "Second regard : on vérifie"), a(0, 5, "confirme")]).toEqual([1, 3, 4, 5, 6]);
+    expect(fenetreA(courbe, 2.9)).toBeNull();
+    expect(evenementA([e, { ...e, id: 2, t_alerte_s: 9 }], 6).id).toBe(1);
+    expect(evenementA([e, { ...e, id: 2, statut: "annule" }], 6).id).toBe(1); // deux personnes, même instant : la chute reste affichée
+    expect(principal([{ ...e, statut: "annule" }, { ...e, id: 2 }]).id).toBe(2);
   });
 });
 

@@ -3,7 +3,9 @@
 import { motion } from "framer-motion";
 import { Bell, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { heure, lieu, pluriel } from "../textes.js";
+import { Link } from "react-router-dom";
+import { useDonnees, useMaintenant } from "../donnees.jsx";
+import { court, duree, heure, lieu, pluriel } from "../textes.js";
 import CarteAlerte from "./CarteAlerte.jsx";
 
 const GLISSE_PX = 90; // distance à partir de laquelle le panneau part
@@ -45,6 +47,24 @@ export default function Urgence({ nouvelles, voir }) {
         <CarteAlerte key={e.id} e={e} compacte />
       </div>
     </motion.section>
+  );
+}
+
+/** Page d'une analyse : la même alerte sur une ligne, au-dessus du contenu, sans rien recouvrir. */
+export function BarreAlerte({ alertes, voir }) {
+  const { prendreEnCharge, delaiEscalade } = useDonnees();
+  const e = alertes[0];
+  const depuis = useMaintenant() - e.alerte_le;
+  const reste = delaiEscalade === null ? null : Math.ceil(delaiEscalade - depuis);
+  const suite = e.alerte === "escaladee" ? "escaladée" : reste === null ? null : reste > 0 ? `Escalade dans ${duree(reste)}` : "Escalade en cours";
+  return (
+    <section aria-label="Autre alerte" className="carte-sapin flex shrink-0 items-center gap-2 !rounded-full py-1 pr-1 pl-4">
+      <Bell className="size-4.5 shrink-0 text-corail" aria-hidden />
+      <p className="min-w-0 flex-1 truncate"><span role="alert"><b><span className="max-sm:sr-only">Autre alerte : </span>{lieu(e)}</b><span className="text-brume"> · {heure(e.alerte_le)}<span className="max-sm:sr-only"> · {court(e.raison)}</span></span></span>{/* hors de role=alert : le compte à rebours n'est pas relu chaque seconde */}{suite && <span className="text-brume tabular-nums max-sm:sr-only"> · {suite}</span>}</p>
+      <button type="button" className="bouton !px-4" aria-label={`J'y vais, ${lieu(e)}`} onClick={() => prendreEnCharge(e)}>J'y vais</button>
+      <Link to="/alertes" className="bouton bouton-fantome !px-4 max-sm:!hidden">{alertes.length > 1 ? `Tout voir (${alertes.length})` : "Voir"}</Link>
+      <button type="button" className="bouton bouton-fantome size-11 shrink-0 !p-0" onClick={voir} aria-label="Fermer la barre, l'alerte reste ouverte" title="Fermer"><X className="size-5" aria-hidden /></button>
+    </section>
   );
 }
 

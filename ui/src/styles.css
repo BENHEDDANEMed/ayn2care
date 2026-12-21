@@ -34,6 +34,8 @@
   --color-ciel: #98d6fd;
   --color-corail: #f7785a;
   --color-corail-pale: #fee5db;
+  --color-rouille: #a5310f;
+  --color-pierre: #8a958c;
   --color-ambre: #fce3a6;
 }
 
@@ -75,6 +77,12 @@ body { margin: 0; font-family: var(--font-sans); color: var(--color-encre); back
 
   .champ { width: 100%; min-height: 2.9rem; border-radius: .95rem; padding: .6rem 1rem; background: #fff; border: 1px solid #cfd4c5; color: var(--color-encre); font-size: 1rem; }
   .champ::placeholder { color: var(--color-gris); opacity: 1; }
+
+  /* curseur invisible posé sur la frise du lecteur : le trait visible est dessiné dessous */
+  .curseur-frise { position: absolute; inset: -4px 0 -12px; width: 100%; height: calc(100% + 16px); margin: 0; opacity: 0; cursor: pointer; appearance: none; touch-action: pan-y; }
+  .curseur-frise::-webkit-slider-thumb { appearance: none; width: 2px; height: 100%; }
+  .curseur-frise::-moz-range-thumb { width: 2px; border: 0; }
+  .frise:has(:focus-visible) { outline: 3px solid var(--color-encre); outline-offset: 4px; }
 
   .hachures { background: repeating-linear-gradient(135deg, #dde1d3 0 1.5px, transparent 1.5px 8px); }
   .recharts-cartesian-axis-tick-value { font-size: 14px; fill: var(--color-gris); }

@@ -8,10 +8,11 @@ export const ETATS = {
 // une couleur par partie du corps : on suit chaque membre même quand la personne est au sol
 const couleur = ([a, b]) => (b <= 4 ? "#ffffff" : a >= 11 && b >= 13 ? "#ff9d5c" : a >= 5 && b <= 10 && !(a === 5 && b === 6) ? "#c5f037" : "#4cc3ff");
 
-/** `points` : 17 points [x, y] ou null. `largeur` : taille du dessin, pour garder traits et lettres lisibles. */
-export function Personne({ points, largeur, etat, texte }) {
+/** `points` : 17 points [x, y] ou null. `largeur` : taille du dessin, pour garder traits et lettres lisibles.
+    `cadre` : faux sur la page d'analyse, où l'action est écrite dans un coin de la vidéo. */
+export function Personne({ points, largeur, etat, texte, cadre = true }) {
   const u = largeur / 100;
-  const b = boite(points);
+  const b = cadre ? boite(points) : null;
   const teinte = ETATS[etat][1];
   const etiquette = texte ?? ETATS[etat][0];
   const [lt, ht] = [etiquette.length * u * 1.75 + u * 2, u * 4.6];

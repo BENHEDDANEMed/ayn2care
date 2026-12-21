@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import { Titre } from "../composants/Cadre.jsx";
 import CarteAlerte from "../composants/CarteAlerte.jsx";
 import Soignant from "../composants/Soignant.jsx";
-import { Avatar, Carte, EnTete, Kpi, Pastille, places, Segment, useHauteur, useVueUnique } from "../composants/ui.jsx";
+import { Avatar, Carte, ChiffreAnime, Courbe, EnTete, Pastille, places, Segment, useHauteur, useVueUnique } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
 import { chambres, chambresPrioritaires, elements, FENETRES, frise, indicateurs, PART_PASSEE, parRaison } from "../nuit.js";
 import { court, duree, estOuverte, etatEvenement, heure, lieu, parUrgence, pluriel } from "../textes.js";
@@ -14,6 +14,23 @@ const BLOCS = {
   calme: ["Calme", "bg-ciel"], annule: ["Annulée", "bg-lavande"], impossible: ["Non analysée", "bg-ambre"], acquittee: ["Prise en charge", "bg-citron"],
   en_attente: ["Alerte", "bg-sapin text-white"], escaladee: ["Alerte", "bg-sapin text-white"],
 };
+
+function Kpi({ index, titre, icone: Icone, tuile, valeur, puce, note, serie, couleur, sombre }) {
+  return (
+    <Carte index={index} className={`${sombre ? "carte-sapin" : "carte"} flex flex-col gap-1.5`}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className={`truncate ${sombre ? "text-brume" : "text-gris"}`}>{titre}</h2>
+        <span className={`tuile !size-8 ${tuile}`}><Icone className="size-4" aria-hidden /></span>
+      </div>
+      <div className="flex items-center gap-3">
+        {valeur === null ? <p className="text-gris">pas encore disponible</p>
+          : <p className="chiffres text-[2.3rem] vue:max-xl:text-[1.9rem] leading-none font-bold whitespace-nowrap">{typeof valeur === "number" ? <ChiffreAnime valeur={valeur} /> : valeur}</p>}
+        <p className={`min-w-0 text-[0.84rem] leading-tight ${sombre ? "text-brume" : "text-gris"}`}><span className="puce mb-0.5 !py-0">{puce}</span><br />{note}</p>
+        <div className="ml-auto max-sm:hidden vue:max-xl:hidden"><Courbe valeurs={serie} couleur={couleur} /></div>
+      </div>
+    </Carte>
+  );
+}
 
 function Indicateurs({ ev }) {
   const k = useMemo(() => indicateurs(ev), [ev]);
