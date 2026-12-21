@@ -101,4 +101,4 @@ Tout est livré. Fichiers lourds hors git, partagés à part.
 | `data/processed/skeletons/*.npz` | B2, B3 | livré |
 | `events.csv` et `windows.npz` | B1 | livré |
 | `oof_seeds_nano_vit.npz` | B1, B2, B3 | livré |
-| `requirements.txt`, notebooks avec leurs sorties | Reproductibilité | livré (A4b, A6b, A7 avec sorties) |
+| `requirements.txt`, notebooks avec leurs sorties | Reproductibilité | livré (A3, A4b, A4c, A6b, A6c, A7 avec sorties ; A6c sans ses figures, il analyse l'ancien Transformer) |
