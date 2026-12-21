@@ -52,6 +52,8 @@ Entrées : `data/processed/` (197 squelettes, `events.csv`, `oof_seeds_nano_vit.
 
 ## 5. Décisions à prendre avant la phase 1
 
+**Décision du 21/12/2026, avec Zineb (PR #20) :** les quatre décisions valent **pour la V2 seulement**. Pour le rendu, on gèle le modèle actuel, `events.csv` et les squelettes : les chiffres publiés ne changent pas, et ces points sont écrits comme limites et perspectives dans le rapport.
+
 1. **Unité du « jeu laissé de côté » :** les pièces (Coffee, Home, UR Fall), et non les 5 scènes. Cela change le protocole de la PR #18 (`--par`), qui est à Zineb.
 2. **Doublons :** garder une vidéo par paire, la plus petite par numéro.
 3. **UR Fall :** dates officielles, et contrôle de la pièce avant tout modèle d'image.
