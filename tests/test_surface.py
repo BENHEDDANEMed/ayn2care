@@ -1,7 +1,7 @@
 """Relation personne-surface sur des scènes simulées. Lancer : python tests/test_surface.py"""
 import sys, pathlib, numpy as np
 ROOT = pathlib.Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT))
-from src.decision.surface import appui, dans_polygone, relation, valider
+from src.decision.surface import appui, dans_polygone, lire_scene, relation, valider
 
 LIT = dict(classe='lit', polygone=[[20, 120], [160, 120], [160, 170], [20, 170]], score=.9)
 SOL = dict(classe='sol', polygone=[[0, 110], [320, 110], [320, 240], [0, 240]], score=.9)      # recouvre le lit, comme un masque grossier
@@ -52,6 +52,12 @@ def test_format_refuse():
         try: valider([mauvais])
         except ValueError: continue
         raise AssertionError(mauvais)
+
+def test_taille_de_la_scene_verifiee():
+    sc = dict(video='v', w=320, h=240, surfaces=S); assert lire_scene(sc, np.array([320, 240])) == S
+    try: lire_scene(sc, (640, 480))
+    except ValueError as e: assert '640' in str(e); return
+    raise AssertionError('taille différente acceptée')
 
 if __name__ == '__main__':
     for n, f in list(globals().items()):

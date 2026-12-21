@@ -2,7 +2,8 @@
 
 État : PROPOSITION, non branchée dans `decider`. Ce module DÉCRIT, il n'annule jamais une alerte : une chute du lit, ou sur le lit, reste une chute.
 
-Surfaces : [{'classe': 'lit', 'polygone': [[x, y], ...], 'score': 0.9}], en pixels de l'image du squelette (format proposé pour `scene.json`).
+Surfaces : [{'classe': 'lit', 'polygone': [[x, y], ...], 'score': 0.9}], en pixels de l'image du squelette (format de `scene.json`).
+Un fauteuil ordinaire compte comme `canape` ; `fauteuil_roulant` est réservé aux fauteuils roulants (règle fixée avec Mohamed, PR #18).
 Méthode : corps couché (tronc à plus de `ANGLE_COUCHE` de la verticale) -> surface sous l'ensemble tronc, bassin et genoux ;
 corps droit -> surface sous les chevilles, car le bassin d'une personne debout DEVANT un lit tombe aussi dans le polygone du lit.
 Sans assez de points visibles, la réponse est « inconnu », jamais « sol ».
@@ -31,6 +32,13 @@ def valider(surfaces):
     return [s for s in surfaces if s.get('score', 1) >= MIN_SCORE]
 
 
+def lire_scene(scene, size):
+    """Contenu de `scene.json` -> surfaces valides. `size` : (largeur, hauteur) du squelette. Une autre taille est refusée : le polygone
+    tomberait à côté sans erreur visible."""
+    if (scene['w'], scene['h']) != tuple(int(v) for v in size): raise ValueError(f"{scene.get('video', 'scène')} : dessinée en {scene['w']} x {scene['h']}, squelette en {int(size[0])} x {int(size[1])}")
+    return valider(scene['surfaces'])
+
+
 def appui(points, surfaces):
     """Une image, points (17, 3) -> (surface, posture, part des points sur cette surface). Un meuble passe avant le sol quand ils se recouvrent."""
     k = np.nan_to_num(np.asarray(points, float)); vu = k[:, 2] >= MIN_CONF; ep, ba = [j for j in (5, 6) if vu[j]], [j for j in (11, 12) if vu[j]]
@@ -52,6 +60,7 @@ def periode(sk, surfaces):
 
 def relation(sk, fps, surfaces, debut_s, fin_s, avant_s=2.0, apres_s=1.5):
     """Squelette (T, 17, 3) autour d'une descente [debut_s, fin_s] -> dict avant, apres, posture_apres, trajet, lisible.
+    `fps` : cadence du SQUELETTE (`z['fps']`, 12,5 ou 15 aujourd'hui), pas celle de la vidéo : `sk` ne contient que les images gardées.
     Causal : utilise au plus `apres_s` secondes après la fin, soit la durée d'observation du second regard."""
     S = valider(surfaces); i = lambda t: int(np.clip(round(t * fps), 0, len(sk))); a, _, la = periode(sk[i(debut_s - avant_s):i(debut_s)], S); b, pb, lb = periode(sk[i(fin_s):i(fin_s + apres_s)], S)
     return dict(avant=a, apres=b, posture_apres=pb, trajet=f'{a} -> {b}', lisible=round(min(la, lb), 2))

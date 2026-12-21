@@ -38,6 +38,16 @@ def test_le_seuil_ne_vient_jamais_du_jeu_note():
     d, ch = monde(lambda j, c, k: (.96 if j == 'a' else .62) if c else .1); X = tableaux(d, ch); s = seuils_hors_jeu(X, .0)
     assert np.allclose([X['seuils'][s['a']], X['seuils'][s['b']]], [.6, .95]); det, _ = au_seuil(X, s); assert det[X['jeu'] == 'a'].sum() == 6 and det[X['jeu'] == 'b'].sum() == 0
 
+def test_budget_impossible_signale():
+    """Une vidéo calme de b monte au-dessus de tous les seuils : pour a, rien ne tient un budget nul. Cas de Home_02, trouvé par Mohamed."""
+    d, ch = monde(lambda j, c, k: .97 if c else (1. if j == 'b' and k == 0 else .1)); X = tableaux(d, ch); l, (e,) = comparer({'ref': X, 'pareil': X}, .0, n=200)
+    assert l['ref']['budget_tenu'] == {'a': False, 'b': True} and np.isclose(l['ref']['touchees_ailleurs']['a'], 1 / 6) and 'budget non tenu' in e['verdict']
+    assert all(comparer({'ref': X}, .2, n=200)[0]['ref']['budget_tenu'].values())
+
+def test_grille_au_dela_de_0_999():
+    d, ch = monde(lambda j, c, k: .99995 if c else .9992); X = tableaux(d, ch); l, _ = comparer({'ref': X}, .0, n=200)
+    assert l['ref']['rappel'] == 1 and l['ref']['touchees'] == 0 and all(l['ref']['budget_tenu'].values())
+
 def test_chute_sans_fenetre_comptee_ratee():
     d, ch = monde(lambda j, c, k: .97 if c else .1); ch['a_perdue'] = [(1., 2.)]; assert 'jeu inconnu' in leve(tableaux, d, ch)
     X = tableaux(d, ch, d['dataset'] | {'a_perdue': 'a'}); assert X['n'].sum() == 13 and X['det'][9].sum() == 12
