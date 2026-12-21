@@ -28,6 +28,11 @@ def test_catalogue_et_choix(source):
     with pytest.raises(FileNotFoundError): S.ouvrir(['../secret'], DetecteurDemo(), Reglages())
 
 
+def test_choix_melange_quand_toutes_les_videos_ont_une_image():
+    l = [dict(id=f'le2i_{p}_{k}', chute=c, image=True) for p, c in (('A', True), ('B', True), ('C', False)) for k in range(30)]
+    d = S.par_defaut(l); assert len(set(d)) == 12 and sum('_C_' in v for v in d) >= 6 and {v.split('_')[1] for v in d} == {'A', 'B', 'C'}
+
+
 def test_modele_de_test_seulement_avec_son_modele_final(source, tmp_path):
     import hashlib, json, types
     from src.model.detector import MODEL_PATH

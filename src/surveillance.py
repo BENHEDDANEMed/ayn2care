@@ -44,9 +44,11 @@ def catalogue(source=SOURCE, videos=VIDEOS):
 
 
 def par_defaut(liste):
-    """Les vidéos avec image d'abord, puis une chute pour deux activités calmes, prises dans tous les lieux."""
-    out = [v['id'] for v in liste if v['image']][:CHAMBRES_MAX]
-    calmes, chutes = ([v['id'] for v in liste if not v['image'] and v['chute'] == c and v['id'].startswith('le2i')] for c in (False, True))
+    """Les vidéos avec image d'abord si elles sont peu nombreuses, puis une chute pour deux activités calmes, prises dans tous les lieux.
+    Au-delà de 12 images, tout suit ce mélange : les premières de la liste viennent d'une pièce qui ne contient que des chutes."""
+    out = [v['id'] for v in liste if v['image']]
+    if len(out) > CHAMBRES_MAX: out = []
+    calmes, chutes = ([v['id'] for v in liste if v['id'] not in out and v['chute'] == c and v['id'].startswith('le2i')] for c in (False, True))
     calmes, chutes = calmes[::max(1, len(calmes) // 8)], chutes[::max(1, len(chutes) // 4)]
     while len(out) < CHAMBRES_MAX and (calmes or chutes):
         out += calmes[:2] + chutes[:1]
