@@ -142,6 +142,20 @@ describe("Écrans", () => {
     expect(await screen.findByText("C'est noté, vous prenez l'alerte en charge.")).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/v1/events/7/ack", expect.objectContaining({ body: JSON.stringify({ par: "Inès" }) }));
   });
+  it("montre un panneau urgent, que « J'ai vu » réduit au bandeau et que l'escalade fait revenir", async () => {
+    const e = ev(7, { alerte_le: Date.now() / 1000, chambre: "12" });
+    servir([e]);
+    ouvrir("/analyser");
+    expect(await screen.findByText("Urgent : chute détectée")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "J'ai vu" }));
+    await waitFor(() => expect(screen.queryByText("Urgent : chute détectée")).toBeNull());
+    expect(await screen.findByText("J'y vais")).toBeInTheDocument(); // vue, mais pas prise en charge
+    expect(fetch).not.toHaveBeenCalledWith("/api/v1/events/7/ack", expect.anything());
+    cleanup();
+    servir([{ ...e, alerte: "escaladee" }]);
+    ouvrir("/analyser");
+    expect(await screen.findByText("Urgent : toujours sans réponse")).toBeInTheDocument();
+  });
   it("dit qu'un collègue a été plus rapide", async () => {
     servir([ev(7, { alerte_le: Date.now() / 1000 })], () => ({ ack_par: "Sami" }));
     ouvrir("/alertes");
@@ -166,6 +180,7 @@ describe("Écrans", () => {
     expect(screen.getByRole("main")).toHaveFocus();
   });
   it("met les alertes avant les indicateurs quand la page défile", async () => {
+    sessionStorage.setItem("vues", JSON.stringify(["7-en_attente"]));
     servir([ev(7, { alerte_le: Date.now() / 1000 })]);
     ouvrir("/");
     const action = await screen.findByText("J'y vais");

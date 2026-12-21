@@ -7,6 +7,7 @@ import { useDonnees } from "../donnees.jsx";
 import { BANDEAU_DEMO, estOuverte, parUrgence, pluriel } from "../textes.js";
 import CarteAlerte from "./CarteAlerte.jsx";
 import { Panne } from "./ui.jsx";
+import Urgence, { useVues } from "./Urgence.jsx";
 
 const LIENS = [
   { vers: "/", nom: "Poste de nuit", icone: LayoutDashboard },
@@ -104,6 +105,8 @@ export default function Cadre({ children }) {
   }, [pathname, parNavigateur]);
   const { sante, evenements, panne, message, cleRequise } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
+  const [nouvelles, voir] = useVues(ouvertes);
+  const urgence = nouvelles.length > 0 && pathname !== "/alertes"; // cette page montre déjà tout
   return (
     <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
       <Navigation ouvertes={ouvertes.length} />
@@ -112,10 +115,11 @@ export default function Cadre({ children }) {
         {panne && <Panne>{panne} <span className="font-normal">Lancez <b>demarrer.cmd</b> si ce n'est pas fait. La page se reconnecte toute seule.</span></Panne>}
         {sante?.modele_erreur && <Panne>Nouveau modèle refusé : {sante.modele_erreur}. <span className="font-normal">Le précédent reste en service.</span></Panne>}
         <AnimatePresence>
-          {ouvertes.length > 0 && !["/", "/alertes"].includes(pathname) && <Bandeau ouvertes={ouvertes} />}
+          {ouvertes.length > 0 && !urgence && !["/", "/alertes"].includes(pathname) && <Bandeau ouvertes={ouvertes} />}
         </AnimatePresence>
         {children}
       </main>
+      <AnimatePresence>{urgence && <Urgence key="urgence" nouvelles={nouvelles} voir={voir} />}</AnimatePresence>
       <div aria-live="polite" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 md:bottom-8">
         {message && <p className="rounded-full bg-[#101a14] px-5 py-3 font-semibold text-white shadow-xl">{message}</p>}
       </div>

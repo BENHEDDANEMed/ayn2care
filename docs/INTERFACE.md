@@ -51,6 +51,7 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 - **Couleur toujours doublée d'un mot**, police embarquée (Plus Jakarta Sans, licence OFL) : l'interface marche sans Internet.
 - **Squelette dessiné sur la vraie vidéo**, avec un cadre et le nom de l'action. Le cadre entoure les points visibles : ce n'est pas la boîte du détecteur. Sans vidéo (page rechargée), fond bleu nuit et bouton « Rouvrir la vidéo ».
 - **Direct : l'image montrée est celle qui vient d'être analysée**, pas la plus récente. Le dessin tombe donc juste, avec environ un dixième de seconde de retard.
+- **Panneau urgent** (`Urgence.jsx`) : une nouvelle alerte s'affiche une fois en grand, avec son heure. « J'ai vu » la réduit au bandeau sans arrêter l'escalade ; seul « J'y vais » la prend en charge. Le panneau revient si l'alerte est escaladée.
 - **AVI** : si le navigateur ne lit pas la vidéo, le serveur en renvoie une copie MP4 et n'en garde rien.
 - **Reconnexion** : si l'API redémarre pendant le direct, une nouvelle séance s'ouvre toute seule.
 - **Zones dessinées à la main, une fois par chambre** : la caméra est fixe, un modèle de plus n'est donc pas nécessaire. On ajoute une forme, puis on tire ses quatre coins (souris, doigt ou flèches du clavier). La photo de la chambre reste dans le navigateur.
