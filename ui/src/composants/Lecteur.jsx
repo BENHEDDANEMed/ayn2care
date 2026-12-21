@@ -1,13 +1,16 @@
 // Lecteur synchronisé : vidéo, squelette et courbe P(chute) commandés par une seule tête de lecture.
-import { Eye, EyeOff, Pause, Play } from "lucide-react";
+import { Eye, EyeOff, Film, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { squelette as lireSquelette } from "../api.js";
-import { cadre, etape, OS, pose, videoDe } from "../lecture.js";
-import { decimal, score, secondes } from "../textes.js";
+import { imageVideo, squelette as lireSquelette, versMp4 } from "../api.js";
+import { actionA, cadre, etape, garderVideo, pose, videoDe } from "../lecture.js";
+import { CLASSES, decimal, score, secondes } from "../textes.js";
+import { parProfondeur, Zone } from "./Plan.jsx";
+import { Personne } from "./Scene.jsx";
 import { Carte, EnTete, InfoBulle } from "./ui.jsx";
 
 const PAS_CLAVIER = 0.5; // secondes par appui sur une flèche
+const DANS_L_IMAGE = 0.005; // au bord exact d'une image, le navigateur montrerait parfois la précédente
 const COULEURS = { calme: "bg-piste text-encre", suspect: "bg-ambre text-encre", confirme: "bg-corail text-encre", annule: "bg-lavande text-encre" };
 
 /** L'instant affiché. Avec une vidéo, c'est elle qui donne l'heure ; sinon, l'horloge du navigateur. */
@@ -24,7 +27,7 @@ function useLecture(duree, fps, depart) {
   }, [duree, fps]);
   const aller = useCallback((v) => {
     placer(v);
-    if (video.current) video.current.currentTime = exact.current;
+    if (video.current) video.current.currentTime = exact.current + DANS_L_IMAGE;
     setRejoue(true);
   }, [placer]);
   const basculer = useCallback(() => {
@@ -40,7 +43,8 @@ function useLecture(duree, fps, depart) {
     let id = requestAnimationFrame(function suivre(maintenant) {
       const ecart = Math.min(0.25, Math.max(0, maintenant - avant) / 1000); // onglet mis de côté : pas de saut au retour
       avant = maintenant;
-      placer(video.current ? video.current.currentTime : exact.current + ecart);
+      // vidéo arrivée après le départ : l'horloge du navigateur garde l'heure jusqu'à ce qu'elle joue
+      placer(video.current && !video.current.paused ? video.current.currentTime : exact.current + ecart);
       if (exact.current >= duree || video.current?.ended) { placer(duree); setJoue(false); } else id = requestAnimationFrame(suivre);
     });
     return () => { cancelAnimationFrame(id); v?.pause(); };
@@ -49,20 +53,21 @@ function useLecture(duree, fps, depart) {
   return { video, t, joue, rejoue, aller, basculer };
 }
 
-function Squelette({ donnees, t }) {
+/** Le squelette est dessiné SUR la vidéo ; sans vidéo, sur un fond bleu nuit. */
+function Scene({ donnees, chrono, etat, t, children }) {
   const boite = useMemo(() => cadre(donnees), [donnees]);
   const points = pose(donnees, t);
   const perdu = points.every((p) => !p);
-  const trait = Math.max(boite[2], boite[3]) / 75;
+  const largeur = Math.max(boite[2], boite[3]);
+  const action = actionA(chrono.courbe, t);
   return (
-    <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-sapin pile:aspect-[4/3] vue:flex-1">
+    <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-nuit pile:aspect-[4/3] vue:flex-1">
+      {children}
       <svg viewBox={boite.join(" ")} className="absolute inset-0 size-full" role="img" aria-label={perdu ? "Squelette perdu" : `Squelette de la personne à ${secondes(t)}`}>
-        <g stroke="var(--color-citron)" strokeWidth={trait} strokeLinecap="round">
-          {OS.map(([a, b]) => points[a] && points[b] && <line key={`${a}-${b}`} x1={points[a][0]} y1={points[a][1]} x2={points[b][0]} y2={points[b][1]} />)}
-        </g>
-        {points.map((p, i) => p && <circle key={i} cx={p[0]} cy={p[1]} r={trait * 0.9} fill="#fff" />)}
+        {parProfondeur(chrono.zones ?? []).map((s) => <Zone key={s.i} s={s} unite={largeur / 100} />)}
+        <Personne points={points} largeur={largeur} etat={etat} texte={etat === "calme" ? CLASSES[action] : undefined} />
       </svg>
-      {perdu && <p className="absolute inset-0 grid place-items-center font-bold text-white">Squelette perdu</p>}
+      {perdu && <p className="absolute inset-x-0 bottom-3 mx-auto w-fit rounded-full bg-[#101a14]/85 px-4 py-1.5 font-bold text-white">Squelette perdu</p>}
     </div>
   );
 }
@@ -98,12 +103,30 @@ function CourbeChute({ chrono, seuil, t, rejoue, aller }) {
   );
 }
 
-function Commandes({ donnees, chrono, seuil, video }) {
+function Commandes({ id, donnees, chrono, seuil, onInstant }) {
+  const [video, setVideo] = useState(() => videoDe(id));
   const duree = chrono.duree_s;
   const alerte = chrono.evenements[0]?.t_alerte_s;
   const l = useLecture(duree, donnees.fps, alerte ?? 0); // au repos : l'instant de la décision
+  const [duProjet, setDuProjet] = useState(false); // enregistrement déjà rangé sur ce poste, pas une vidéo envoyée
+  useEffect(() => {
+    let actif = true;
+    if (!videoDe(id) && donnees.video)
+      imageVideo(donnees.video).then((f) => { if (actif) { setDuProjet(true); setVideo((v) => v ?? f); } }).catch(() => {}); // sans elle : squelette seul
+    return () => { actif = false; };
+  }, [id, donnees.video]);
   const [masquee, setMasquee] = useState(false);
   const [illisible, setIllisible] = useState(false);
+  const [autre, setAutre] = useState(false); // la durée ne correspond pas : sans doute une autre vidéo
+  const choisir = (f) => { garderVideo(id, f); setIllisible(false); setAutre(false); setMasquee(false); setDuProjet(false); setVideo(f); };
+  // beaucoup d'AVI ne se lisent pas dans un navigateur : le serveur en renvoie une copie MP4, une seule tentative
+  const [conversion, setConversion] = useState(false);
+  const refuser = async () => {
+    if (conversion || video.type === "video/mp4") { setIllisible(true); return; }
+    setConversion(true);
+    try { choisir(await versMp4(video)); } catch { setIllisible(true); }
+    setConversion(false);
+  };
   // lue depuis le disque, pas chargée en entier. Créée dans l'effet qui la libère : en développement, React lance
   // les effets deux fois, et une adresse créée une seule fois (useMemo) serait libérée avant d'être lue.
   const [url, setUrl] = useState(null);
@@ -113,11 +136,12 @@ function Commandes({ donnees, chrono, seuil, video }) {
     setUrl(u);
     return () => URL.revokeObjectURL(u);
   }, [video]);
-  const avecVideo = url && !illisible;
+  const avecVideo = url && !illisible && !conversion;
   const e = etape(chrono, seuil, l.t);
 
   // espace et flèches partout sur la page, sauf dans un champ ou sur un bouton qui ont déjà leur usage
   const { aller, basculer, t } = l;
+  useEffect(() => { onInstant?.(t); }, [onInstant, t]);
   useEffect(() => {
     const touche = (ev) => {
       if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
@@ -132,16 +156,20 @@ function Commandes({ donnees, chrono, seuil, video }) {
 
   return (
     <>
-      <EnTete titre="Revoir la scène" sousTitre={avecVideo ? "La vidéo reste dans cet onglet : le serveur l'a déjà effacée."
-        : illisible ? "Votre navigateur ne lit pas ce format vidéo (convertir en MP4 H.264) : squelette seul."
-          : "Squelette seul : la vidéo n'est jamais conservée."}
+      <EnTete titre="Revoir la scène" sousTitre={conversion ? "Préparation de la vidéo pour ce navigateur…"
+        : autre ? "La durée est différente : est-ce bien la vidéo analysée ?"
+          : avecVideo && duProjet ? "La vraie vidéo, avec ce que le système voit : squelette, cadre et action."
+            : avecVideo ? "La vidéo reste dans cet onglet : le serveur l'a déjà effacée."
+            : illisible ? "Vidéo illisible : squelette seul."
+              : "Squelette seul : la vidéo n'est jamais conservée. Vous pouvez la rouvrir depuis ce poste."}
       droite={<p role="status" className={`rounded-full px-3.5 py-1.5 font-semibold ${COULEURS[e.etat]}`}>{e.texte}</p>} />
-      <div className={`mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-1 vue:grid-rows-[minmax(0,1fr)] ${avecVideo && !masquee ? "vue:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : "vue:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]"}`}>
+      <div className={`mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-0 vue:flex-1 vue:grid-rows-[minmax(0,1fr)] vue:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]`}>
         <div className="flex min-h-0 min-w-0 gap-2 pile:flex-col">
-          {avecVideo && <video ref={l.video} src={url} muted playsInline preload="auto" onError={() => setIllisible(true)}
-            onLoadedMetadata={(ev) => { ev.currentTarget.currentTime = l.t; }} aria-label="Vidéo envoyée"
-            className={`min-h-0 min-w-0 rounded-xl bg-[#101a14] object-contain pile:aspect-[4/3] vue:flex-1 ${masquee ? "hidden" : ""}`} />}
-          <Squelette donnees={donnees} t={l.t} />
+          <Scene donnees={donnees} chrono={chrono} etat={e.etat} t={l.t}>
+            {avecVideo && <video ref={l.video} src={url} muted playsInline preload="auto" onError={refuser} aria-label="Vidéo de la scène"
+              onLoadedMetadata={(ev) => { setAutre(Math.abs(ev.currentTarget.duration - duree) > 1); ev.currentTarget.currentTime = l.t + DANS_L_IMAGE; if (l.joue) ev.currentTarget.play()?.catch(() => {}); }}
+              className={`absolute inset-0 size-full object-contain ${masquee ? "opacity-0" : ""}`} />}
+          </Scene>
         </div>
         {chrono.courbe.length ? <CourbeChute chrono={chrono} seuil={seuil} t={l.t} rejoue={l.rejoue} aller={aller} />
           : <p className="text-gris">Pas de courbe : la vidéo est trop courte ou la personne trop peu visible.</p>}
@@ -151,6 +179,8 @@ function Commandes({ donnees, chrono, seuil, video }) {
         <input type="range" min={0} max={duree} step={1 / donnees.fps} value={l.t} onChange={(ev) => aller(Number(ev.target.value))}
           aria-label="Instant de la scène" aria-valuetext={secondes(l.t)} className="h-11 min-w-40 flex-1 accent-sapin" />
         <span className="tabular-nums">{secondes(l.t)} / {secondes(duree)}</span>
+        {!avecVideo && !conversion && <label className="bouton bouton-clair cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-encre"><Film className="size-4.5" aria-hidden />Rouvrir la vidéo
+          <input type="file" accept=".mp4,.avi,.mov,.mkv" className="sr-only" onChange={(ev) => ev.target.files[0] && choisir(ev.target.files[0])} /></label>}
         {avecVideo && <button type="button" className="bouton bouton-clair" onClick={() => setMasquee(!masquee)}>
           {masquee ? <Eye className="size-4.5" aria-hidden /> : <EyeOff className="size-4.5" aria-hidden />}{masquee ? "Montrer la vidéo" : "Masquer la vidéo"}</button>}
       </div>
@@ -158,17 +188,18 @@ function Commandes({ donnees, chrono, seuil, video }) {
   );
 }
 
-export default function Lecteur({ id, chrono, seuil }) {
+/** `onInstant(t)` et `onDonnees(squelette)` : pour expliquer ailleurs dans la page l'instant affiché ici. */
+export default function Lecteur({ id, chrono, seuil, onInstant, onDonnees }) {
   const [donnees, setDonnees] = useState(null);
   const [erreur, setErreur] = useState(null);
   useEffect(() => {
     let actif = true;
-    lireSquelette(id).then((d) => actif && setDonnees(d)).catch((e) => actif && setErreur(e.message));
+    lireSquelette(id).then((d) => { if (actif) { setDonnees(d); onDonnees?.(d); } }).catch((e) => actif && setErreur(e.message));
     return () => { actif = false; };
-  }, [id]);
+  }, [id, onDonnees]);
   return (
     <Carte index={3} className="carte flex min-w-0 flex-col vue:min-h-80">
-      {donnees?.points?.length ? <Commandes donnees={donnees} chrono={chrono} seuil={seuil} video={videoDe(id)} />
+      {donnees?.points?.length ? <Commandes id={id} donnees={donnees} chrono={chrono} seuil={seuil} onInstant={onInstant} />
         : <p className="text-gris">{erreur ? `Relecture impossible : ${erreur}` : donnees ? "Aucune image à revoir." : "Chargement du squelette…"}</p>}
     </Carte>
   );

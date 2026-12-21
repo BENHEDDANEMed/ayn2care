@@ -4,7 +4,7 @@ EMSI · 5IASD · Sujet 16. Mohamed Benheddane (données, modèle) et Zineb Baqlo
 
 On envoie une vidéo. L'application suit le squelette de chaque personne, cherche une chute, donne son instant et prévient le soignant, qui répond « J'y vais » puis dit si l'alerte était juste. La vidéo est effacée après l'extraction ; seul le squelette est gardé.
 
-**Prototype universitaire, pas un dispositif médical.** Il analyse des fichiers, pas une caméra en direct.
+**Prototype universitaire, pas un dispositif médical.** Il analyse des vidéos envoyées et surveille jusqu'à 12 chambres en direct (caméras simulées par de vraies vidéos).
 
 ```text
 vidéo -> squelette (YOLO-pose + ByteTrack) -> fenêtres de 3 s -> GRU (ONNX) -> second regard -> API -> interface
@@ -33,7 +33,13 @@ Sources : [RESULTATS_B](docs/RESULTATS_B.md), [B3](docs/B3_erreurs.md), [B4](doc
 
 Commandes PowerShell, depuis la racine. Copier d'abord `model.onnx` (partagé hors git) dans `models/` ; sans lui, l'API utilise un moteur de démonstration sans apprentissage et le signale.
 
-**API** (http://localhost:8000/docs)
+**Tout d'un coup** (Windows) : double-clic sur `demarrer.cmd`, ou `.venv\Scripts\python demarrer.py`. Vérifie ce qui manque, lance l'API et l'interface, ouvre la page, relance l'API si elle s'arrête ou si son code change.
+
+**Nouveau modèle** : `.venv\Scripts\python scripts\installer_modele.py <model_final.onnx> --nom="GRU V2"`. Il est essayé, puis pris en compte sans redémarrage ; `--retour` remet le précédent.
+
+**Vidéos des chambres** : `.venv\Scripts\python scripts\preparer_chambres.py <dossier>` (vidéos de Mohamed ou du site UR Fall, jamais dans git).
+
+**API seule** (http://localhost:8000/docs)
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt -r api/requirements.txt

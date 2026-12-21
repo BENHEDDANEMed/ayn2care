@@ -118,8 +118,9 @@ function ATraiter({ ev }) {
   const ouvertes = ev.filter(estOuverte).sort(parUrgence);
   const n = ouvertes.length;
   const [zone, rem] = useHauteur();
-  const compacte = rem !== null && n * 9.6 > rem;
-  const visibles = ouvertes.slice(0, places(rem === null ? null : rem + 0.4, compacte ? 4.25 : 9.6, 3));
+  const taille = ouvertes.some((e) => e.surface) ? 11 : 9.6; // une ligne de plus quand la position est connue
+  const compacte = rem !== null && n * taille > rem;
+  const visibles = ouvertes.slice(0, places(rem === null ? null : rem + 0.4, compacte ? 4.25 : taille, 3));
   return (
     <Carte index={5} className="carte-sapin halo flex flex-col gap-2.5 vue:min-h-0">
       <div className="flex items-center gap-3">

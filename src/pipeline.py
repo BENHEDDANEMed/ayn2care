@@ -12,8 +12,10 @@ import pathlib
 
 import numpy as np
 
-from src.decision.decider import Reglages, decider
+from src.decision.decider import Reglages, decider, signaux
+from src.decision.surface import adapter, relation
 from src.preprocess.windows import MIN_PRESENT, WIN_S, make_windows
+from src.suivi import SuiviRecolle
 
 CLASSES = ['chute', 'au_sol_apres_chute', 's_asseoir', 'se_pencher_ramasser', 's_allonger_volontaire', 'autre']
 MODELE = pathlib.Path(__file__).resolve().parents[1] / 'models' / 'model.onnx'
@@ -69,6 +71,16 @@ def completer(sk, fps):
     return out, k
 
 
+def mesures(sk, fps, reglages=Reglages()):
+    """Ce que le second regard mesure à chaque image (None si inconnu), pour l'expliquer dans l'interface. Ne décide rien."""
+    complet, ajout = completer(np.asarray(sk, np.float32), fps)
+    y, ref, tronc, angle, immobile = (s[ajout:] for s in signaux(complet, fps, reglages))
+    vu = np.isfinite(y)
+    propre = lambda v: [round(float(x), 2) if np.isfinite(x) else None for x in v]
+    return dict(angle=propre(angle), descente=propre((y - ref) / tronc), immobile=[bool(i) if v else None for i, v in zip(immobile, vu)],
+                regles={k: getattr(reglages, k) for k in ('angle_droit', 'descente_sol', 'confirmation_s')})
+
+
 def _resume(evenements, courbe, analysable=True):
     """Verdict de la vidéo, au format de la conception (§7.4). Sans aucune fenêtre, on ne dit jamais « pas de chute »."""
     confirmes = [e for e in evenements if e['statut'] == 'confirme']
@@ -90,8 +102,9 @@ def _resume(evenements, courbe, analysable=True):
                 explication=[e['raison']], classe_la_plus_proche_sinon=autre)
 
 
-def analyser_squelette(sk, fps, size=None, detecteur=None, reglages=Reglages()):
-    """Squelette brut (N,17,3) en pixels -> dict(duree_s, fps, courbe, evenements, resume, modele)."""
+def analyser_squelette(sk, fps, size=None, detecteur=None, reglages=Reglages(), zones=None):
+    """Squelette brut (N,17,3) en pixels -> dict(duree_s, fps, courbe, evenements, resume, modele, zones).
+    `zones` de la chambre : ajoute `surface` à chaque événement, une description qui ne change aucun verdict."""
     detecteur = detecteur or charger_detecteur()
     sk = np.asarray(sk, np.float32)
     complet, ajout = completer(sk, fps)
@@ -110,15 +123,16 @@ def analyser_squelette(sk, fps, size=None, detecteur=None, reglages=Reglages()):
         courbe = [dict(t=round(max(0.0, float(tc) - avance), 2), t_dispo=round(float(td) - avance, 2),
                        probas={k: round(float(v), 4) for k, v in zip(CLASSES, p)})
                   for tc, td, p in zip(t_centre, t_dispo, P)]
+    surfaces = adapter(zones, size)
     for i, e in enumerate(evenements):
-        e['numero'] = i
+        e.update(numero=i, montre=True, surface=surfaces and relation(sk, fps, surfaces, e['debut_s'], e['fin_s']))
     return dict(duree_s=round(len(sk) / fps, 2), fps=float(fps), n_fenetres=len(fen), complete_s=round(avance, 2),
                 couverture_squelette=round(float(np.isfinite(sk[:, :, 0]).any(1).mean()), 3) if len(sk) else 0.0,
-                courbe=courbe, evenements=evenements, resume=_resume(evenements, courbe, bool(fen)),
+                courbe=courbe, evenements=evenements, resume=_resume(evenements, courbe, bool(fen)), zones=surfaces,
                 modele=dict(version=detecteur.version, sha256=detecteur.sha256))
 
 
-def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, reglages=Reglages()):
+def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, reglages=Reglages(), zones=None):
     """{id: squelette} -> (résultat, squelette à montrer). Chaque personne est analysée seule, puis les événements sont réunis.
 
     Pourquoi : avec une seule personne analysée, un soignant présent plus longtemps cachait la chute du résident.
@@ -128,10 +142,10 @@ def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, re
     detecteur = detecteur or charger_detecteur()
     # d'abord la personne de l'alerte la plus sûre ; sans alerte, une personne analysée passe avant une personne qui ne l'est pas
     sur = lambda r: (max((e['confiance'] for e in r['evenements'] if e['statut'] == 'confirme'), default=-1.0), r['n_fenetres'] > 0)
-    res, montre = analyser_squelette(principale, fps, size, detecteur, reglages), principale
+    res, montre = analyser_squelette(principale, fps, size, detecteur, reglages, zones), principale
     evenements = [] if personnes else res['evenements']
     for sk in personnes.values():
-        r = analyser_squelette(sk, fps, size, detecteur, reglages)
+        r = analyser_squelette(sk, fps, size, detecteur, reglages, zones)
         evenements = evenements + r['evenements']
         if sur(r) > sur(res):
             res, montre = r, sk
@@ -140,16 +154,18 @@ def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, re
         if not any(g['statut'] == e['statut'] and abs(g['debut_s'] - e['debut_s']) < FUSION_S for g in gardes):
             gardes.append(e)
     gardes.sort(key=lambda e: e['t_alerte_s'])
+    cle = lambda e: (e['debut_s'], e['t_alerte_s'], e['confiance'])
+    vus = {cle(e) for e in res['evenements']}               # seul le squelette montré est gardé : lui seul peut être relu plus tard
     for i, e in enumerate(gardes):
-        e['numero'] = i
+        e.update(numero=i, montre=cle(e) in vus)
     res.update(evenements=gardes, resume=_resume(gardes, res['courbe'], res['n_fenetres'] > 0), n_personnes=len(personnes))
     return res, montre
 
 
-def analyser(video, tracker=None, detecteur=None, reglages=Reglages()):
+def analyser(video, tracker=None, detecteur=None, reglages=Reglages(), zones=None):
     """Vidéo -> même résultat que `analyser_squelette`, plus le squelette montré (pour le garder au lieu de la vidéo)."""
     from src.preprocess.pose import PoseTracker, extract_video   # importé ici : ultralytics n'est utile que pour les vidéos
-    r = extract_video(str(video), tracker or PoseTracker())
-    res, r['sk'] = analyser_personnes(r['persons'], r['sk'], r['fps'], r['size'], detecteur, reglages)
+    r = extract_video(str(video), SuiviRecolle(tracker or PoseTracker()))
+    res, r['sk'] = analyser_personnes(r['persons'], r['sk'], r['fps'], r['size'], detecteur, reglages, zones)
     res['ms_pose'] = round(r['ms_pose'], 1)
     return res, r

@@ -2,9 +2,12 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
-import { cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
+import CarteAlerte from "./composants/CarteAlerte.jsx";
+import { FournisseurDonnees } from "./donnees.jsx";
+import { actionA, boite, borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
+import { FILTRES, situation } from "./pages/Direct.jsx";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
-import { duree, erreurAnalyse, lieu, parUrgence, phrase, secondes, troisReponses } from "./textes.js";
+import { duree, erreurAnalyse, lieu, parUrgence, phrase, position, secondes, troisReponses } from "./textes.js";
 
 const ev = (id, o = {}) => {
   const e = { id, analyse_id: `a${id}`, statut: "confirme", raison: "au sol, immobile", confiance: 1, alerte_le: null, ack_le: null,
@@ -119,6 +122,23 @@ describe("Lecteur", () => {
     expect(screen.getByText("Squelette perdu")).toBeInTheDocument();
     cleanup(); vi.unstubAllGlobals();
   });
+  it("montre la vidéo du projet sous le squelette et explique chaque étape à l'instant du lecteur", async () => {
+    const points = Array.from({ length: 20 }, (_, i) => Array.from({ length: 17 }, (_, j) => (j < 12 ? [i, 20 + j, 0.8] : [i, 20, 0.1])));
+    const par = (f) => Array.from({ length: 20 }, (_, i) => f(i));
+    const mesures = { angle: par((i) => (i < 10 ? 5 : 80)), descente: par((i) => (i < 10 ? 0 : 1.4)), immobile: par((i) => (i ? i > 12 : null)), regles: { angle_droit: 30, descente_sol: 1, confirmation_s: 1.5 } };
+    const corps = { "/api/v1/analyses/y": { analysis_id: "y", etat: "termine", verdict: "chute", debut_s: 4, explication: ["au sol, immobile"], couverture_squelette: 1, duree_s: 10 },
+      "/api/v1/analyses/y/timeline": { ...chrono, seuil: 0.5, seuil_analyse: 0.5, duree_s: 10 }, "/api/v1/analyses/y/squelette": { fps: 2, size: [320, 240], points, video: "v1", mesures } };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => corps[url] ?? [], blob: async () => new Blob(["x"], { type: "video/mp4" }) })));
+    Object.assign(URL, { createObjectURL: () => "blob:v", revokeObjectURL: () => {} });
+    render(<MemoryRouter initialEntries={["/analyses/y"]}><App /></MemoryRouter>);
+    expect(await screen.findByLabelText("Vidéo de la scène")).toHaveAttribute("src", "blob:v");
+    const mesure = (nom) => screen.getByText((_, el) => el.tagName === "DT" && el.textContent.startsWith(nom)).nextSibling.textContent;
+    expect([mesure("Inclinaison du tronc"), mesure("Descente du bassin"), mesure("Tronc droit"), mesure("Au sol")]).toEqual(["80°", "1,4", "non", "oui"]); // à la décision
+    fireEvent.change(screen.getByLabelText("Instant de la scène"), { target: { value: "2" } });
+    expect([mesure("Inclinaison du tronc"), mesure("Au sol"), mesure("Score de chute")]).toEqual(["5°", "non", "inconnu"]); // aucune fenêtre connue avant 3,5 s
+    expect(screen.getByText(/12 points sur 17 · confiance 80/)).toBeInTheDocument();
+    cleanup(); vi.unstubAllGlobals();
+  });
 });
 
 describe("Écrans", () => {
@@ -138,6 +158,20 @@ describe("Écrans", () => {
     fireEvent.click(screen.getByText("J'y vais"));
     expect(await screen.findByText("C'est noté, vous prenez l'alerte en charge.")).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/v1/events/7/ack", expect.objectContaining({ body: JSON.stringify({ par: "Inès" }) }));
+  });
+  it("montre un panneau urgent, que « J'ai vu » réduit au bandeau et que l'escalade fait revenir", async () => {
+    const e = ev(7, { alerte_le: Date.now() / 1000, chambre: "12" });
+    servir([e]);
+    ouvrir("/analyser");
+    expect(await screen.findByText("Urgent : chute détectée")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "J'ai vu" }));
+    await waitFor(() => expect(screen.queryByText("Urgent : chute détectée")).toBeNull());
+    expect(await screen.findByText("J'y vais")).toBeInTheDocument(); // vue, mais pas prise en charge
+    expect(fetch).not.toHaveBeenCalledWith("/api/v1/events/7/ack", expect.anything());
+    cleanup();
+    servir([{ ...e, alerte: "escaladee" }]);
+    ouvrir("/analyser");
+    expect(await screen.findByText("Urgent : toujours sans réponse")).toBeInTheDocument();
   });
   it("dit qu'un collègue a été plus rapide", async () => {
     servir([ev(7, { alerte_le: Date.now() / 1000 })], () => ({ ack_par: "Sami" }));
@@ -163,6 +197,7 @@ describe("Écrans", () => {
     expect(screen.getByRole("main")).toHaveFocus();
   });
   it("met les alertes avant les indicateurs quand la page défile", async () => {
+    sessionStorage.setItem("vues", JSON.stringify(["7-en_attente"]));
     servir([ev(7, { alerte_le: Date.now() / 1000 })]);
     ouvrir("/");
     const action = await screen.findByText("J'y vais");
@@ -173,13 +208,89 @@ describe("Écrans", () => {
     const { container } = ouvrir("/analyser");
     fireEvent.change(container.querySelector("input[type=file]"), { target: { files: [new File(["x"], "notes.txt")] } });
     expect(screen.getByText(/Format refusé/)).toBeInTheDocument();
+    fireEvent.change(container.querySelector("input[type=file]"), { target: { files: [new File([], "chute.mp4")] } });
+    expect(screen.getByText(/Ce fichier est vide/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Un scénario préparé"));
-    expect(screen.queryByText(/Format refusé/)).toBeNull();
+    expect(screen.queryByText(/Format refusé|Ce fichier est vide/)).toBeNull();
   });
   it("signale une API arrêtée en français", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     ouvrir("/");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("L'API ne répond pas."));
+  });
+});
+
+describe("Zones d'une chambre", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it("dit où est la personne, et rien quand aucune zone n'est dessinée", () => {
+    const p = (avant, apres, posture_apres = "couchee") => position({ surface: { avant, apres, posture_apres } });
+    expect([p("sol", "lit"), p("lit", "sol"), p("sol", "sol"), p("inconnu", "sol", "droite"), p("sol", "inconnu"), position({ surface: null }), position({})])
+      .toEqual(["allongée sur le lit, avant : au sol", "allongée au sol, avant : sur le lit", "allongée au sol", "redressée, pieds au sol", "position incertaine", null, null]);
+  });
+  it("montre la position sur la carte courte comme sur la carte entière, à côté de la raison", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => [] })));
+    const e = ev(1, { alerte_le: 1, surface: { avant: "sol", apres: "lit", posture_apres: "couchee" } });
+    const carte = (props) => render(<MemoryRouter><FournisseurDonnees><CarteAlerte e={e} {...props} /></FournisseurDonnees></MemoryRouter>);
+    carte({ compacte: true });
+    expect(screen.getByText(/· Au sol · plan : sur le lit/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("La personne est au sol et ne bouge plus. D'après le plan : allongée sur le lit, avant : au sol.");
+    cleanup();
+    carte({});
+    expect(screen.getByText("D'après le plan : allongée sur le lit, avant : au sol.")).toBeInTheDocument();
+  });
+  it("ne sort jamais de l'image", () => {
+    const carre = [[10, 10], [20, 10], [20, 20], [10, 20]];
+    expect(borner(carre, 0, -50, 5, 100, 50)[0]).toEqual([0, 15]);
+    expect(borner(carre, null, 500, -50, 100, 50)).toEqual([[90, 0], [100, 0], [100, 10], [90, 10]]); // la forme est gardée
+  });
+  it("ajoute un lit, déplace un coin au clavier et l'enregistre", async () => {
+    const points = [Array.from({ length: 17 }, () => [100, 100, 1])];
+    const corps = { "/api/v1/analyses/x": { analysis_id: "x", etat: "termine", verdict: "pas_de_chute", explication: ["aucune descente suspecte"], couverture_squelette: 1, duree_s: 4, chambre: "4 bis" },
+      "/api/v1/analyses/x/timeline": { courbe: [], evenements: [], seuil: 0.5, duree_s: 4 }, "/api/v1/analyses/x/squelette": { fps: 2, size: [320, 240], points },
+      "/api/v1/zones?chambre=4%20bis": { w: 160, h: 120, surfaces: [{ classe: "sol", polygone: [[0, 50], [160, 50], [160, 120]] }] } };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => corps[url] ?? [] })));
+    render(<MemoryRouter initialEntries={["/analyses/x/zones"]}><App /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ajouter : Lit" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /Lit, coin 1 sur 4/ }), { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText("Zones enregistrées pour cette chambre.")).toBeInTheDocument();
+    const [, options] = fetch.mock.calls.find(([, o]) => o?.method === "PUT");
+    const envoye = JSON.parse(options.body);
+    expect(envoye).toMatchObject({ w: 320, h: 240, analyse_id: "x" });
+    expect(envoye.surfaces[0]).toEqual({ classe: "sol", polygone: [[0, 100], [320, 100], [320, 240]] }); // remis à la taille de cette vidéo
+    expect(envoye.surfaces[1].polygone[0][0]).toBeCloseTo(96 - 3.2);
+  });
+});
+
+describe("Direct", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const p = (etat, raison = null) => ({ etat, raison });
+  it("annonce la personne la plus à risque, et ne dit pas « rien » pendant la préparation", () => {
+    expect(situation({ pret: true, personnes: [p("calme"), p("alerte", "au sol, immobile")] })).toEqual(["alerte", "Chute détectée", "La personne est au sol et ne bouge plus."]);
+    expect(situation({ pret: true, personnes: [p("calme"), p("descente")] })[1]).toBe("Descente rapide");
+    expect(situation({ pret: false, personnes: [p("calme")] })[1]).toMatch(/3 secondes/);
+    expect(situation({ pret: true, personnes: [] })[1]).toBe("Aucune personne repérée");
+    expect(situation({ pret: true, personnes: [], alerte: "au sol, immobile" })[1]).toBe("Chute détectée");
+    const mur = [{ personnes: [], alerte: "x" }, { personnes: [], mouvement: true }, { personnes: [] }];
+    expect(Object.values(FILTRES).map((f) => mur.filter(f).length)).toEqual([3, 1, 1]);
+  });
+  it("dessine un cadre autour des points visibles seulement", () => {
+    expect(boite([[0, 0], null, [100, 0], [100, 50], [0, 50]])).toEqual([-8, -8, 116, 66]);
+    expect(boite([[0, 0], [1, 1], null])).toBeNull();
+  });
+  it("ne montre l'action qu'une fois la fenêtre connue, puis l'oublie", () => {
+    const courbe = [{ t_dispo: 3, probas: { chute: 0.1, autre: 0.9 } }, { t_dispo: 3.5, probas: { chute: 0.8, autre: 0.2 } }];
+    expect([2.9, 3, 3.6, 5].map((t) => actionA(courbe, t))).toEqual([null, "autre", "chute", null]);
+  });
+  it("montre toutes les chambres et fait ressortir celle qui a une chute", async () => {
+    const p = (etat) => [{ id: 1, etat, raison: null, scores: null, surface: null, points: Array.from({ length: 17 }, (_, i) => [i * 5, i * 9, 0.9]) }];
+    const mur = { active: true, chambres: [{ chambre: "101", t: 9, size: [320, 240], pret: true, fini: false, personnes: p("calme") }, { chambre: "102", analysis_id: "a2", t: 9, size: [320, 240], pret: true, fini: false, personnes: p("alerte") }] };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => (url.endsWith("/surveillance") ? mur : []) })));
+    render(<MemoryRouter initialEntries={["/direct"]}><App /></MemoryRouter>);
+    expect(await screen.findByText("Chute détectée")).toBeInTheDocument();
+    expect(screen.getByText("Chambre 101")).toBeInTheDocument();
+    expect(screen.getAllByText("Rien à signaler").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Arrêter" })).toBeEnabled();
   });
 });
 

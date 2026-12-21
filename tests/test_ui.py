@@ -10,7 +10,7 @@ from api.store import Store
 from src.pipeline import DetecteurDemo
 from test_api import Horloge
 from test_decider import scene
-from demo.scenarios import SCENARIOS, ecrire, fichier_npz, squelette
+from demo.scenarios import REELS, SCENARIOS, ecrire, ecrire_reels, fichier_npz, squelette
 
 class Client:
     """Appelle la vraie API en mémoire, par les mêmes routes que ui/src/api.js."""
@@ -76,6 +76,12 @@ def test_bonhomme_garde_epaules_et_hanches():
     for s in SCENARIOS.values():
         k = dict(duree=s.get('duree', 16.0), perdu=s.get('perdu', ()))
         np.testing.assert_array_equal(squelette(s['points'], **k)[:, [5, 6, 11, 12]], scene(s['points'], **k)[:, [5, 6, 11, 12]])
+
+def test_cas_reels_copies_ou_rien():
+    d = pathlib.Path(tempfile.mkdtemp()); assert not ecrire_reels(d / 'demo', d) and not (d / 'demo').exists()
+    for x in REELS.values(): (d / f"{x['fichier']}.npz").write_bytes(fichier_npz('chute'))
+    assert ecrire_reels(d / 'demo', d); liste = json.loads((d / 'demo' / 'scenarios.json').read_text('utf-8'))
+    assert [x['cle'] for x in liste] == list(REELS) and all(x['reel'] and (d / 'demo' / f"{x['cle']}.npz").exists() for x in liste)
 
 def test_cinq_resultats_attendus():
     attendu = dict(chute=('confirme', 'au sol, immobile'), assise=('annule', None), lit=('confirme', None),

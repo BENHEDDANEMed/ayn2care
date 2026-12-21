@@ -1,4 +1,6 @@
-"""Cinq scénarios synthétiques pour la démonstration : filet de sécurité si aucune vidéo n'est disponible.
+"""Cas de démonstration : de vrais squelettes (Le2i, UR Fall) s'ils sont sur le poste, sinon cinq scénarios synthétiques.
+
+Les vrais squelettes viennent de data/processed/, hors git : ils ne sont jamais publiés avec le code. Les synthétiques servent aux tests.
 
 Épaules et hanches suivent exactement `scene()` de tests/test_decider.py : le verdict ne dépend que d'elles.
 Tête, bras et jambes sont ajoutés seulement pour obtenir un bonhomme lisible à l'écran (vue de profil).
@@ -25,6 +27,18 @@ SCENARIOS = {
                      montre='Le premier regard ne voit rien, le second donne l\'alerte.'),
     'pose_perdue': dict(nom='Pose perdue', points=DEBOUT + [(5.8, 1.5, 85), (16, 1.5, 85)], perdu=[(5.5, 16)],
                         montre='Le squelette disparaît pendant la descente.'),
+}
+
+
+RACINE = pathlib.Path(__file__).resolve().parents[2]
+UR = 'ur_UR_fall_detection_dataset_cam0_rgb_'
+# vraies personnes filmées, échecs compris. Le modèle les a vues à l'entraînement : elles montrent l'application, pas sa performance
+REELS = {
+    'reel_chute': dict(fichier='le2i_Coffee_room_02_video_53_', nom='Chute, reste au sol', montre='La personne tombe et ne bouge plus.'),
+    'reel_chute_ur': dict(fichier=UR + 'fall_09_cam0_rgb', nom='Chute, autre lieu', montre='Autre pièce, autre caméra (UR Fall).'),
+    'reel_releve': dict(fichier='le2i_Coffee_room_02_video_59_', nom='Chute, puis se relève', montre="Le modèle s'inquiète, le second regard annule."),
+    'reel_normal': dict(fichier='le2i_Home_02_video_44_', nom='Activité normale', montre='Aucune chute : aucune alerte attendue.'),
+    'reel_erreur': dict(fichier=UR + 'adl_36_cam0_rgb', nom='Fausse alarme', montre="Aucune chute, mais le système alerte : c'est une erreur."),
 }
 
 
@@ -88,11 +102,29 @@ def ecrire(dossier):
     dossier.mkdir(parents=True, exist_ok=True)
     for cle in SCENARIOS:
         (dossier / f'{cle}.npz').write_bytes(fichier_npz(cle))
-    liste = [dict(cle=k, nom=s['nom'], montre=s['montre']) for k, s in SCENARIOS.items()]
+    _liste(dossier, SCENARIOS)
+
+
+def _liste(dossier, cas, **plus):
+    liste = [dict(cle=k, nom=s['nom'], montre=s['montre'], **plus) for k, s in cas.items()]
     (dossier / 'scenarios.json').write_text(json.dumps(liste, ensure_ascii=False), 'utf-8')
+
+
+def ecrire_reels(dossier, source=RACINE / 'data' / 'processed' / 'skeletons'):
+    """Copie les vrais squelettes. -> False, sans rien écrire, s'il en manque un."""
+    if not all((source / f"{s['fichier']}.npz").exists() for s in REELS.values()):
+        return False
+    dossier.mkdir(parents=True, exist_ok=True)
+    for cle, s in REELS.items():
+        (dossier / f'{cle}.npz').write_bytes((source / f"{s['fichier']}.npz").read_bytes())
+    _liste(dossier, REELS, reel=True)
+    return True
 
 
 if __name__ == '__main__':
     cible = pathlib.Path(__file__).resolve().parents[1] / 'public' / 'demo'
-    ecrire(cible)
-    print(f'{len(SCENARIOS)} scénarios écrits dans {cible}')
+    if ecrire_reels(cible):
+        print(f'{len(REELS)} cas réels écrits dans {cible}')
+    else:
+        ecrire(cible)
+        print(f'Vrais squelettes absents : {len(SCENARIOS)} scénarios synthétiques écrits dans {cible}')

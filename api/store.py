@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS evenements (
 CREATE TABLE IF NOT EXISTS notifications (
     id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT, evenement_id INTEGER, cree_le REAL);
 CREATE TABLE IF NOT EXISTS reglages (cle TEXT PRIMARY KEY, valeur TEXT);
+CREATE TABLE IF NOT EXISTS zones (chambre TEXT PRIMARY KEY, valeur TEXT, maj_le REAL);
 """
 
 
@@ -27,10 +28,11 @@ class Store:
         with self.cx() as c:
             c.executescript(SCHEMA)
             # base créée avant l'interface : on ajoute les colonnes sans toucher aux lignes existantes
-            presentes = {r['name'] for r in c.execute('PRAGMA table_info(analyses)')}
-            for col in ('chambre', 'titre'):
-                if col not in presentes:
-                    c.execute(f'ALTER TABLE analyses ADD COLUMN {col} TEXT')
+            for table, colonnes in (('analyses', ('chambre TEXT', 'titre TEXT')), ('evenements', ('surface TEXT', 'montre INTEGER'))):
+                presentes = {r['name'] for r in c.execute(f'PRAGMA table_info({table})')}
+                for col in colonnes:
+                    if col.split()[0] not in presentes:
+                        c.execute(f'ALTER TABLE {table} ADD COLUMN {col}')
 
     @contextmanager
     def cx(self):
@@ -54,20 +56,37 @@ class Store:
         with self.cx() as c:
             c.execute('UPDATE analyses SET etat=?, resultat=? WHERE id=?', ('termine', json.dumps(resultat), id_))
             for e in resultat['evenements']:
-                confirme = e['statut'] == 'confirme'
-                cur = c.execute('INSERT INTO evenements (analyse_id, numero, statut, raison, debut_s, fin_s, t_alerte_s,'
-                                ' confiance, alerte_le) VALUES (?,?,?,?,?,?,?,?,?)',
-                                (id_, e['numero'], e['statut'], e['raison'], e['debut_s'], e['fin_s'], e['t_alerte_s'],
-                                 e['confiance'], maintenant if confirme else None))
-                if confirme:
-                    c.execute('INSERT INTO notifications (type, evenement_id, cree_le) VALUES (?,?,?)',
-                              ('alerte', cur.lastrowid, maintenant))
+                self._ajouter(c, id_, e, maintenant)
+
+    def ajouter_evenement(self, id_, e, maintenant):
+        """En direct : l'alerte part tout de suite, sans attendre la fin de la séance."""
+        with self.cx() as c:
+            self._ajouter(c, id_, e, maintenant)
+
+    def cloturer(self, id_, resultat):
+        """Fin d'une séance en direct : ses événements sont déjà enregistrés, il reste à dire de qui le squelette est gardé."""
+        with self.cx() as c:
+            c.execute('UPDATE analyses SET etat=?, resultat=? WHERE id=?', ('termine', json.dumps(resultat), id_))
+            for e in resultat['evenements']:
+                c.execute('UPDATE evenements SET montre=? WHERE analyse_id=? AND numero=?', (int(e['montre']), id_, e['numero']))
+
+    @staticmethod
+    def _ajouter(c, id_, e, maintenant):
+        confirme = e['statut'] == 'confirme'
+        cur = c.execute('INSERT INTO evenements (analyse_id, numero, statut, raison, debut_s, fin_s, t_alerte_s,'
+                        ' confiance, alerte_le, surface, montre) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                        (id_, e['numero'], e['statut'], e['raison'], e['debut_s'], e['fin_s'], e['t_alerte_s'],
+                         e['confiance'], maintenant if confirme else None,
+                         json.dumps(e['surface']) if e.get('surface') else None, int(e.get('montre', False))))
+        if confirme:
+            c.execute('INSERT INTO notifications (type, evenement_id, cree_le) VALUES (?,?,?)', ('alerte', cur.lastrowid, maintenant))
 
     def interrompre(self):
         """Au démarrage : une analyse restée « en_cours » a été coupée par un arrêt du serveur, elle ne finira jamais."""
         with self.cx() as c:
-            c.execute("UPDATE analyses SET etat='erreur', erreur=? WHERE etat='en_cours'",
-                      ("analyse interrompue par un redémarrage de l'API : renvoyer le fichier",))
+            for ou, message in (("source='direct'", "séance interrompue par un redémarrage de l'API : ses alertes sont gardées, pas son squelette"),
+                                ("source<>'direct'", "analyse interrompue par un redémarrage de l'API : renvoyer le fichier")):
+                c.execute(f"UPDATE analyses SET etat='erreur', erreur=? WHERE etat='en_cours' AND {ou}", (message,))
 
     def echec(self, id_, message):
         with self.cx() as c:
@@ -136,6 +155,23 @@ class Store:
     def derniere_notification(self):
         with self.cx() as c:
             return c.execute('SELECT COALESCE(MAX(id), 0) FROM notifications').fetchone()[0]
+
+    # --- zones d'une chambre (lit, sol...) ---
+    def zones(self, chambre):
+        with self.cx() as c:
+            r = c.execute('SELECT valeur, maj_le FROM zones WHERE chambre=?', (chambre,)).fetchone()
+        return dict(json.loads(r['valeur']), maj_le=r['maj_le']) if r else None
+
+    def regler_zones(self, chambre, zones, maintenant):
+        with self.cx() as c:
+            c.execute('INSERT OR REPLACE INTO zones VALUES (?,?,?)', (chambre, json.dumps(zones), maintenant))
+
+    def decrire(self, analyse_id, surfaces, relations):
+        """Zones redessinées sur une analyse : on corrige sa description, jamais ses verdicts ni ses alertes."""
+        with self.cx() as c:
+            c.execute("UPDATE analyses SET resultat=json_set(resultat, '$.zones', json(?)) WHERE id=?", (json.dumps(surfaces), analyse_id))
+            for id_, r in relations.items():
+                c.execute('UPDATE evenements SET surface=? WHERE id=?', (json.dumps(r) if r else None, id_))
 
     # --- réglages ---
     def reglage(self, cle, defaut=None):

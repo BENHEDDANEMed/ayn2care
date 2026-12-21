@@ -32,6 +32,20 @@ export const CLASSES = {
 };
 export const VERDICTS = { vraie_chute: "Vraie chute", fausse_alarme: "Fausse alarme", autre: "Autre" };
 
+// classe d'une zone (src/decision/surface.py) -> [nom, où est la personne]
+export const SURFACES = { lit: ["Lit", "sur le lit"], canape: ["Canapé", "sur le canapé"], chaise: ["Chaise", "sur la chaise"],
+  fauteuil_roulant: ["Fauteuil roulant", "dans le fauteuil roulant"], sol: ["Sol", "au sol"] };
+
+/** Où est la personne d'après les zones dessinées. `null` : aucune zone pour cette chambre. Ne contredit pas l'alerte, la précise. */
+export function position(e) {
+  if (!e.surface) return null;
+  const { avant, apres, posture_apres: posture } = e.surface;
+  if (!SURFACES[apres]) return "position incertaine";
+  const ou = SURFACES[apres][1];
+  const venait = avant !== apres && SURFACES[avant] ? `, avant : ${SURFACES[avant][1]}` : "";
+  return `${posture === "couchee" ? `allongée ${ou}` : `redressée, pieds ${ou}`}${venait}`;
+}
+
 /** La chambre telle que saisie ; « 12 » devient « Chambre 12 ». */
 export const lieu = (e) => (!e.chambre ? "Chambre non précisée" : /^\d/.test(e.chambre) ? `Chambre ${e.chambre}` : e.chambre);
 export const etatEvenement = (e) => (e.statut === "annule" ? "annule" : e.alerte);
@@ -75,6 +89,8 @@ export function troisReponses(analyse, evenements) {
   return [evenements.length ? "Descente vérifiée, pas de chute" : "Pas de chute",
     [...new Set(analyse.explication.map(phrase))].join(" "), "Rien à faire."];
 }
+
+export const FICHIER_VIDE = "Ce fichier est vide (0 octet) : l'enregistrement ou la copie n'a pas abouti. Copiez à nouveau la vidéo.";
 
 /** Message d'échec de l'API -> [ce qui se passe, quoi faire]. */
 export const erreurAnalyse = (message) => ((message ?? "").includes("module manquant")

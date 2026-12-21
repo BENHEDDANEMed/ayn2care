@@ -1,13 +1,14 @@
-// Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur et les détails techniques.
-import { Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
+// Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur, l'explication de chaque étape et les détails techniques.
+import { BedDouble, Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { analyse as lireAnalyse, chronologie } from "../api.js";
 import { Titre } from "../composants/Cadre.jsx";
+import Etapes from "../composants/Etapes.jsx";
 import Lecteur from "../composants/Lecteur.jsx";
 import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, score, secondes, troisReponses } from "../textes.js";
+import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, position, pourcent, score, secondes, troisReponses } from "../textes.js";
 
 // Choix d'AFFICHAGE, pas une mesure : sous 60 % d'images avec une personne visible, on demande de vérifier.
 const COUVERTURE_FAIBLE = 0.6;
@@ -49,6 +50,7 @@ function DeuxRegards({ chrono, seuil }) {
             {/* ici c'est la décision qui compte ; le suivi de l'alerte est sur la page Alertes */}
             <Pastille etat={e.statut} />
             <p className="mt-2">{decideSeul(e) && <b>Décidé par le second regard. </b>}{phrase(e.raison)}</p>
+            {position(e) && <p className="mt-1"><b>D'après le plan :</b> {position(e)}.</p>}
             <p className="text-gris">Décidé à {secondes(e.t_alerte_s)} dans la vidéo</p>
           </div>
         ))}
@@ -77,6 +79,8 @@ function Details({ a, chrono }) {
 
 function Contenu({ id, a, chrono }) {
   const seuil = chrono.seuil_analyse ?? chrono.seuil; // le seuil qui a servi, même s'il a changé depuis
+  const [t, setT] = useState(0);
+  const [donnees, setDonnees] = useState(null);
   const questions = ["Que s'est-il passé ?", "Qu'est-ce que cela veut dire ?", "Que faire ?"];
   return (
     <>
@@ -87,10 +91,11 @@ function Contenu({ id, a, chrono }) {
           {troisReponses(a, chrono.evenements).map((r, i) => <div key={i}><dt className="text-brume">{questions[i]}</dt><dd className="mt-1 text-[1.4rem] leading-snug vue:text-[1.25rem] font-bold tracking-tight">{r}</dd></div>)}
         </dl>
       </Carte>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-80 vue:flex-1 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.4fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-[30rem] vue:shrink-0 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.4fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
         <DeuxRegards chrono={chrono} seuil={seuil} />
-        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} />
+        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} onInstant={setT} onDonnees={setDonnees} />
       </div>
+      {donnees?.mesures && donnees.points.length > 0 && <Etapes donnees={donnees} chrono={chrono} seuil={seuil} t={t} />}
       <Details a={a} chrono={chrono} />
     </>
   );
@@ -127,6 +132,7 @@ export default function Resultat() {
   return (
     <>
       <Titre titre={a?.titre || "Résultat"} sousTitre={a ? lieu(a) : ""}>
+        {chrono && a.chambre && <Link to={`/analyses/${id}/zones`} className="bouton bouton-clair"><BedDouble className="size-4.5" aria-hidden />{chrono.zones ? "Modifier les zones" : "Dessiner le lit et le sol"}</Link>}
         <Link to="/analyser" className="bouton"><Plus className="size-4.5" aria-hidden />Nouvelle analyse</Link>
       </Titre>
       {erreur && <Panne>{erreur}</Panne>}
