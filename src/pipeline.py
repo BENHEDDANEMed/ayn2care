@@ -12,7 +12,7 @@ import pathlib
 
 import numpy as np
 
-from src.decision.decider import Reglages, decider
+from src.decision.decider import Reglages, decider, signaux
 from src.decision.surface import adapter, relation
 from src.preprocess.windows import MIN_PRESENT, WIN_S, make_windows
 from src.suivi import SuiviRecolle
@@ -69,6 +69,16 @@ def completer(sk, fps):
     out = np.concatenate([np.repeat(sk[j:j + 1], k, 0), sk])
     out[:k + j] = sk[j]
     return out, k
+
+
+def mesures(sk, fps, reglages=Reglages()):
+    """Ce que le second regard mesure à chaque image (None si inconnu), pour l'expliquer dans l'interface. Ne décide rien."""
+    complet, ajout = completer(np.asarray(sk, np.float32), fps)
+    y, ref, tronc, angle, immobile = (s[ajout:] for s in signaux(complet, fps, reglages))
+    vu = np.isfinite(y)
+    propre = lambda v: [round(float(x), 2) if np.isfinite(x) else None for x in v]
+    return dict(angle=propre(angle), descente=propre((y - ref) / tronc), immobile=[bool(i) if v else None for i, v in zip(immobile, vu)],
+                regles={k: getattr(reglages, k) for k in ('angle_droit', 'descente_sol', 'confirmation_s')})
 
 
 def _resume(evenements, courbe, analysable=True):

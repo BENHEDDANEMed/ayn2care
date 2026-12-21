@@ -11,6 +11,13 @@ export function pose({ points, fps }, t) {
 }
 export const visibles = (image) => image.map(([x, y, c]) => (x === null || y === null || !(c >= CONFIANCE_MIN) ? null : [x, y]));
 
+/** Mesures du serveur à l'instant t, avec le nombre de points visibles et leur confiance moyenne ; `null` si inconnu. */
+export function mesureA({ points, fps, mesures }, t) {
+  const i = Math.min(points.length - 1, Math.max(0, Math.floor(t * fps + 1e-6)));
+  const c = points[i].filter((p) => p[0] !== null && p[2] >= CONFIANCE_MIN).map((p) => p[2]);
+  return { vus: c.length, confiance: c.length ? c.reduce((a, b) => a + b, 0) / c.length : 0, angle: mesures.angle[i], descente: mesures.descente[i], immobile: mesures.immobile[i] };
+}
+
 /** Cadre autour des points visibles, un peu plus large que le corps : [x, y, largeur, hauteur]. `null` sous 4 points. */
 export function boite(points) {
   const p = points.filter(Boolean);

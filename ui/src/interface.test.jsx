@@ -122,6 +122,23 @@ describe("Lecteur", () => {
     expect(screen.getByText("Squelette perdu")).toBeInTheDocument();
     cleanup(); vi.unstubAllGlobals();
   });
+  it("montre la vidéo du projet sous le squelette et explique chaque étape à l'instant du lecteur", async () => {
+    const points = Array.from({ length: 20 }, (_, i) => Array.from({ length: 17 }, (_, j) => (j < 12 ? [i, 20 + j, 0.8] : [i, 20, 0.1])));
+    const par = (f) => Array.from({ length: 20 }, (_, i) => f(i));
+    const mesures = { angle: par((i) => (i < 10 ? 5 : 80)), descente: par((i) => (i < 10 ? 0 : 1.4)), immobile: par((i) => (i ? i > 12 : null)), regles: { angle_droit: 30, descente_sol: 1, confirmation_s: 1.5 } };
+    const corps = { "/api/v1/analyses/y": { analysis_id: "y", etat: "termine", verdict: "chute", debut_s: 4, explication: ["au sol, immobile"], couverture_squelette: 1, duree_s: 10 },
+      "/api/v1/analyses/y/timeline": { ...chrono, seuil: 0.5, seuil_analyse: 0.5, duree_s: 10 }, "/api/v1/analyses/y/squelette": { fps: 2, size: [320, 240], points, video: "v1", mesures } };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => corps[url] ?? [], blob: async () => new Blob(["x"], { type: "video/mp4" }) })));
+    Object.assign(URL, { createObjectURL: () => "blob:v", revokeObjectURL: () => {} });
+    render(<MemoryRouter initialEntries={["/analyses/y"]}><App /></MemoryRouter>);
+    expect(await screen.findByLabelText("Vidéo de la scène")).toHaveAttribute("src", "blob:v");
+    const mesure = (nom) => screen.getByText((_, el) => el.tagName === "DT" && el.textContent.startsWith(nom)).nextSibling.textContent;
+    expect([mesure("Inclinaison du tronc"), mesure("Descente du bassin"), mesure("Tronc droit"), mesure("Au sol")]).toEqual(["80°", "1,4", "non", "oui"]); // à la décision
+    fireEvent.change(screen.getByLabelText("Instant de la scène"), { target: { value: "2" } });
+    expect([mesure("Inclinaison du tronc"), mesure("Au sol"), mesure("Score de chute")]).toEqual(["5°", "non", "inconnu"]); // aucune fenêtre connue avant 3,5 s
+    expect(screen.getByText(/12 points sur 17 · confiance 80/)).toBeInTheDocument();
+    cleanup(); vi.unstubAllGlobals();
+  });
 });
 
 describe("Écrans", () => {

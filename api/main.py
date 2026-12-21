@@ -333,7 +333,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
 
     @app.get('/v1/analyses/{id_}/squelette')
     def squelette(id_: str):
-        """Points (N, 17, 3) : x, y en pixels et confiance ; null si le point est absent."""
+        """Points (N, 17, 3) : x, y en pixels et confiance ; null si le point est absent. `video` : enregistrement du projet à montrer dessous."""
         a = trouver(id_)
         if a['etat'] != 'termine':
             raise HTTPException(409, f"analyse {a['etat']}")
@@ -343,7 +343,9 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         with np.load(chemin, allow_pickle=False) as z:
             sk, fps = z['sk'].astype(float).round(1), float(z['fps'])
             size = [int(v) for v in z['size']] if 'size' in z.files else None
-        return dict(fps=fps, size=size, points=np.where(np.isfinite(sk), sk.astype(object), None).tolist())
+        from src.pipeline import mesures
+        from src.surveillance import enregistrement
+        return dict(fps=fps, size=size, video=enregistrement(sk, fps), mesures=mesures(sk, fps, reglages()), points=np.where(np.isfinite(sk), sk.astype(object), None).tolist())
 
     @app.get('/v1/events')
     def evenements(verdict: Optional[Literal['vraie_chute', 'fausse_alarme', 'autre']] = None,

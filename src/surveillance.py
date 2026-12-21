@@ -6,6 +6,7 @@ poste ne peut la calculer que pour une caméra à la fois.
 
 Vrai test : si `models/modeles_test.json` accompagne le modèle en service, chaque vidéo est jugée par un modèle entraîné SANS sa scène.
 Limite (audit V2) : Coffee_room_01 et 02 sont la même pièce, Home_01 et 02 aussi. La vidéo est inconnue du modèle, pas toujours la pièce."""
+import functools
 import json
 import pathlib
 import re
@@ -42,6 +43,32 @@ def catalogue(source=SOURCE, videos=VIDEOS):
         out.append(dict(id=f.stem, nom=f"{lieu}, {'chute' if chute else 'sans chute'} {n}", chute=chute, image=(videos / f'{f.stem}.mp4').exists(), ordre=(lieu, not chute, n)))
     out.sort(key=lambda v: (not v['image'], v['ordre']))
     return [{k: v[k] for k in ('id', 'nom', 'chute', 'image')} for v in out]
+
+
+@functools.lru_cache(maxsize=2)
+def _squelettes(source):
+    out = {}
+    for f in sorted(source.glob('*.npz')):
+        with np.load(f) as z: out[f.stem] = z['sk'][..., :2].astype(np.float32), float(z['fps'])
+    return out
+
+
+def enregistrement(sk, fps, source=SOURCE, videos=VIDEOS):
+    """Vidéo du projet d'où vient ce squelette, si son image est sur ce poste, sinon None.
+    Reconnue par le mouvement lui-même (écart médian sous 2 pixels) : le squelette dessiné tombe donc forcément sur la personne.
+    Une vidéo envoyée par un utilisateur reste effacée : seules celles déjà rangées dans `data/videos` peuvent être montrées."""
+    xy = np.asarray(sk, np.float32)[..., :2]
+    vues = np.flatnonzero(np.isfinite(xy[..., 0]).sum(1) >= 8)
+    if len(vues) < fps or not source.exists(): return None                # moins d'une seconde visible : trop peu pour être sûr
+    vues = vues[np.linspace(0, len(vues) - 1, 40).astype(int)]
+    meilleur = (2.0, None)
+    for nom, (ref, f) in _squelettes(source).items():
+        j = np.floor(vues / fps * f + 1e-3).astype(int)
+        if len(xy) / fps > len(ref) / f + .5 or j[-1] >= len(ref) + 1: continue
+        d = np.abs(xy[vues] - ref[np.minimum(j, len(ref) - 1)])
+        d = d[np.isfinite(d)]
+        if len(d) > 300 and np.median(d) < meilleur[0]: meilleur = float(np.median(d)), nom
+    return meilleur[1] if meilleur[1] and (videos / f'{meilleur[1]}.mp4').exists() else None
 
 
 def par_defaut(liste):

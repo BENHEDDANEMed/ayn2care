@@ -1,9 +1,10 @@
-// Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur et les détails techniques.
+// Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur, l'explication de chaque étape et les détails techniques.
 import { BedDouble, Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { analyse as lireAnalyse, chronologie } from "../api.js";
 import { Titre } from "../composants/Cadre.jsx";
+import Etapes from "../composants/Etapes.jsx";
 import Lecteur from "../composants/Lecteur.jsx";
 import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
@@ -78,6 +79,8 @@ function Details({ a, chrono }) {
 
 function Contenu({ id, a, chrono }) {
   const seuil = chrono.seuil_analyse ?? chrono.seuil; // le seuil qui a servi, même s'il a changé depuis
+  const [t, setT] = useState(0);
+  const [donnees, setDonnees] = useState(null);
   const questions = ["Que s'est-il passé ?", "Qu'est-ce que cela veut dire ?", "Que faire ?"];
   return (
     <>
@@ -88,10 +91,11 @@ function Contenu({ id, a, chrono }) {
           {troisReponses(a, chrono.evenements).map((r, i) => <div key={i}><dt className="text-brume">{questions[i]}</dt><dd className="mt-1 text-[1.4rem] leading-snug vue:text-[1.25rem] font-bold tracking-tight">{r}</dd></div>)}
         </dl>
       </Carte>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-80 vue:flex-1 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.4fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-[30rem] vue:shrink-0 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.4fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
         <DeuxRegards chrono={chrono} seuil={seuil} />
-        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} />
+        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} onInstant={setT} onDonnees={setDonnees} />
       </div>
+      {donnees?.mesures && donnees.points.length > 0 && <Etapes donnees={donnees} chrono={chrono} seuil={seuil} t={t} />}
       <Details a={a} chrono={chrono} />
     </>
   );

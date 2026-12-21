@@ -1,6 +1,7 @@
 """Surveillance simulée des chambres. Lancer : python tests/test_surveillance.py"""
 import pathlib, sys, tempfile, time
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1])); sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / 'ui'))
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 import src.surveillance as S
@@ -72,6 +73,24 @@ def test_api_suit_puis_enregistre_chaque_chambre(source):
         time.sleep(1); v = c.get('/v1/surveillance').json(); assert v['active'] and all(x['t'] > .3 and x['personnes'] for x in v['chambres'])
         assert not c.post('/v1/surveillance/fin').json()['active']
         a = c.get('/v1/analyses').json(); assert len(a) == 4 and all(x['etat'] == 'termine' for x in a) and {x['chambre'] for x in a} == {'101', '102', '103', '104'}
+
+
+def test_reconnait_la_video_meme_reechantillonnee(source, tmp_path):
+    with np.load(source / f'{V[4]}.npz') as z: sk, fps = z['sk'], float(z['fps'])
+    lent = sk[(np.arange(int(len(sk) / fps * 10)) / 10 * fps + 1e-3).astype(int)]; videos = tmp_path / 'v'; videos.mkdir(); (videos / f'{V[4]}.mp4').write_bytes(b'mp4')
+    seul = tmp_path / 's'; seul.mkdir(); (seul / f'{V[4]}.npz').write_bytes((source / f'{V[4]}.npz').read_bytes())
+    ou = lambda s, f, v=videos: S.enregistrement(s, f, seul, v)
+    assert ou(sk, fps) == ou(lent, 10.) == V[4] and ou(sk + [12, 0, 0], fps) is None      # autre personne, même geste : jamais montrée
+    assert ou(sk, fps, tmp_path) is None and ou(np.full_like(sk, np.nan), fps) is None
+
+
+def test_mesures_affichees_sont_celles_de_la_decision():
+    from src.pipeline import analyser_squelette, mesures
+    from tests.test_decider import scene
+    sk = scene([(0, 0, 0), (5, 0, 0), (5.8, 1.5, 85), (16, 1.5, 85)]); sk = sk[0] if isinstance(sk, tuple) else sk
+    m = mesures(sk, 15.); e = analyser_squelette(sk, 15., detecteur=DetecteurDemo())['evenements'][0]; i = round(e['t_alerte_s'] * 15)
+    assert len(m['angle']) == len(sk) and e['statut'] == 'confirme' and m['angle'][i] > 30 and m['descente'][i] >= 1 and m['angle'][30] < 5 and m['descente'][30] < .2
+    assert len(mesures(sk[:30], 15.)['angle']) == 30      # clip complété : les images ajoutées ne sont pas rendues
 
 
 def test_enregistrements_absents(source):

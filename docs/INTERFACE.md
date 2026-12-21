@@ -50,6 +50,7 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 - **« Résultat à vérifier » sous 60 % d'images avec une personne visible** : choix d'affichage (`COUVERTURE_FAIBLE`), pas une mesure.
 - **Couleur toujours doublée d'un mot**, police embarquée (Plus Jakarta Sans, licence OFL) : l'interface marche sans Internet.
 - **Squelette dessiné sur la vraie vidéo**, avec un cadre et le nom de l'action. Le cadre entoure les points visibles : ce n'est pas la boîte du détecteur. Sans vidéo (page rechargée), fond bleu nuit et bouton « Rouvrir la vidéo ».
+- **Revoir la scène** : si le squelette vient d'un enregistrement du projet (`data/videos`), sa vraie vidéo est montrée dessous. Une vidéo envoyée reste effacée. `Etapes.jsx` explique les six étapes avec les valeurs de l'instant affiché.
 - **Chambres en direct** : jusqu'à 12 caméras simulées, suivies en même temps par le serveur. Vraie vidéo si elle est sur le poste, sinon squelette sur fond bleu nuit. Filtres : toutes, en mouvement, chute possible. L'image est placée à l'instant analysé, donc le squelette tombe sur la personne.
 - **Panneau urgent** (`Urgence.jsx`) : une nouvelle alerte s'affiche une fois en grand, avec son heure. « J'ai vu » la réduit au bandeau sans arrêter l'escalade ; seul « J'y vais » la prend en charge. Le panneau revient si l'alerte est escaladée.
 - **AVI** : si le navigateur ne lit pas la vidéo, le serveur en renvoie une copie MP4 et n'en garde rien.
