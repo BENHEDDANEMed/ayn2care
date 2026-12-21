@@ -14,7 +14,7 @@ import numpy as np
 from src.evaluation.evaluate import FPS_SOURCE, TOL_S, alarmes, chute_non_datee, scene, source
 
 TARDIVE_S = 10.0
-SEUILS = np.r_[np.arange(.05, .95, .05), .95, .97, .98, .99, .995, .999]
+SEUILS = np.r_[np.arange(.05, .95, .05), .95, .97, .98, .99, .995, .999, .9995, .9998, .9999, .99995, .99998, .99999, .999999]      # fixe, jamais tirée des scores : elle ne doit rien savoir du jeu noté
 
 
 def lire_evenements(chemin):
@@ -80,7 +80,8 @@ def touchees(T, s, m): m = m & (T['n'] == 0); return (T['fausses'][s][:, m] > 0)
 
 
 def seuils_hors_jeu(T, budget, par='jeu'):
-    """Pour chaque jeu : seuil au meilleur rappel parmi ceux qui touchent au plus `budget` des vidéos sans chute, mesuré sur les AUTRES jeux."""
+    """Pour chaque jeu : seuil au meilleur rappel parmi ceux qui touchent au plus `budget` des vidéos sans chute, mesuré sur les AUTRES jeux.
+    Si aucun ne tient le budget : le plus haut, et `comparer` le signale (`budget_tenu`)."""
     out = {}
     for j in sorted(set(T[par])):
         m = T[par] != j
@@ -121,8 +122,10 @@ def comparer(tables, budget=.2, par='jeu', n=5000):
     for k in noms:
         T = tables[k]; choix = seuils_hors_jeu(T, budget, par); d, f = au_seuil(T, choix, par); (r, br), (t, bt) = taux(d, R['n'], W), taux(f, neg, W); dist[k] = (d, br, bt, r, t)
         lignes[k] = dict(rappel=r, ic_rappel=ic(br), touchees=t, ic_touchees=ic(bt), seuils={j: float(T['seuils'][s]) for j, s in choix.items()},
+                         touchees_ailleurs={j: float(touchees(T, s, T[par] != j)) for j, s in choix.items()},
                          jeux={j: (taux(d * (T[par] == j), R['n'] * (T[par] == j), W[:1])[0], taux(f * (T[par] == j), neg * (T[par] == j), W[:1])[0]) for j in choix})
-    diffs, d0 = [], dist[noms[0]]
+        lignes[k]['budget_tenu'] = {j: x <= budget for j, x in lignes[k]['touchees_ailleurs'].items()}
+    diffs, d0 = [], dist[noms[0]]; tenu = lambda k: all(lignes[k]['budget_tenu'].values())
     for k in noms[1:]:
         d, br, bt, r, t = dist[k]; e = dict(nom=k, rappel=r - d0[3], ic_rappel=ic(br - d0[1]), touchees=t - d0[4], ic_touchees=ic(bt - d0[2]),
                                             gagnees=[v for v, a, b in zip(R['videos'], d, d0[0]) if a - b > .5], perdues=[v for v, a, b in zip(R['videos'], d, d0[0]) if b - a > .5])
@@ -132,7 +135,7 @@ def comparer(tables, budget=.2, par='jeu', n=5000):
         for e, q in zip(diffs, holm([e['p_' + m] for e in diffs])): e['p_' + m] = float(q)
     for e in diffs:
         mieux_r, mieux_t = e['p_rappel'] < .05 and e['rappel'] > 0, e['p_touchees'] < .05 and e['touchees'] < 0
-        e['verdict'] = 'adopter' if (mieux_r and e['touchees'] <= 0) or (mieux_t and e['rappel'] >= 0) else 'compromis à décider ensemble' if mieux_r or mieux_t else 'garder la référence (gain non établi)'
+        e['verdict'] = 'pas de verdict : budget non tenu' if not (tenu(noms[0]) and tenu(e['nom'])) else 'adopter' if (mieux_r and e['touchees'] <= 0) or (mieux_t and e['rappel'] >= 0) else 'compromis à décider ensemble' if mieux_r or mieux_t else 'garder la référence (gain non établi)'
     return lignes, diffs
 
 
