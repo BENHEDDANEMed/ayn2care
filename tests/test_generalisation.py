@@ -34,10 +34,9 @@ def test_fichier_sans_cadence_ou_sans_jeu_refuse():
     assert 'change' in leve(charger, sauver(**b, t=[1, 2], dataset=['up', 'cauca'])) and 'manquantes' in leve(charger, sauver(**(b | dict(P=np.full((2, 6), np.nan))), t=[1, 2], dataset=['up', 'up']))
 
 def test_le_seuil_ne_vient_jamais_du_jeu_note():
-    """Dans le jeu b, les vidéos calmes montent à 0,9 : cela règle le seuil de a, pas celui de b."""
-    d, ch = monde(lambda j, c, k: .97 if c else (.9 if j == 'b' else .1)); X = tableaux(d, ch); s = seuils_hors_jeu(X, .0); q = {j: X['seuils'][i] for j, i in s.items()}
-    assert q['a'] > .9 and .1 < q['b'] <= .97; bas = {'a': s['a'], 'b': 3}; assert au_seuil(X, bas)[1][X['jeu'] == 'b'].sum() == 6
-    d2, _ = monde(lambda j, c, k: .97 if c else (.3 if j == 'b' else .1)); assert seuils_hors_jeu(tableaux(d2, ch), .0)['b'] == s['b']      # changer b ne change pas le seuil de b
+    """Les chutes montent à 0,96 dans a et à 0,62 dans b : le seuil de a doit venir de b (0,6), celui de b doit venir de a (0,95)."""
+    d, ch = monde(lambda j, c, k: (.96 if j == 'a' else .62) if c else .1); X = tableaux(d, ch); s = seuils_hors_jeu(X, .0)
+    assert np.allclose([X['seuils'][s['a']], X['seuils'][s['b']]], [.6, .95]); det, _ = au_seuil(X, s); assert det[X['jeu'] == 'a'].sum() == 6 and det[X['jeu'] == 'b'].sum() == 0
 
 def test_chute_sans_fenetre_comptee_ratee():
     d, ch = monde(lambda j, c, k: .97 if c else .1); ch['a_perdue'] = [(1., 2.)]; assert 'jeu inconnu' in leve(tableaux, d, ch)
