@@ -86,6 +86,24 @@ export function Courbe({ valeurs, couleur }) {
   );
 }
 
+/** Indicateur chiffré : accueil et analyse du mouvement. */
+export function Kpi({ index, titre, icone: Icone, tuile, valeur, puce, note, serie, couleur, sombre }) {
+  return (
+    <Carte index={index} className={`${sombre ? "carte-sapin" : "carte"} flex flex-col gap-1.5`}>
+      <div className="flex items-center justify-between gap-2">
+        <h2 className={`truncate ${sombre ? "text-brume" : "text-gris"}`}>{titre}</h2>
+        <span className={`tuile !size-8 ${tuile}`}><Icone className="size-4" aria-hidden /></span>
+      </div>
+      <div className="flex items-center gap-3">
+        {valeur === null ? <p className="text-gris">pas encore disponible</p>
+          : <p className="chiffres text-[2.3rem] vue:max-xl:text-[1.9rem] leading-none font-bold whitespace-nowrap">{typeof valeur === "number" ? <ChiffreAnime valeur={valeur} /> : valeur}</p>}
+        <p className={`min-w-0 text-[0.84rem] leading-tight ${sombre ? "text-brume" : "text-gris"}`}><span className="puce mb-0.5 !py-0">{puce}</span><br />{note}</p>
+        <div className="ml-auto max-sm:hidden vue:max-xl:hidden"><Courbe valeurs={serie} couleur={couleur} /></div>
+      </div>
+    </Carte>
+  );
+}
+
 /** Choix exclusif (Day / Today / Week du modèle). `options` : { valeur: libellé }. */
 export function Segment({ options, valeur, onChange, nom }) {
   return (

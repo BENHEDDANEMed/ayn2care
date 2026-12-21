@@ -1,13 +1,12 @@
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence } from "framer-motion";
 import { Bell, Camera, FlaskConical, LayoutDashboard, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigationType } from "react-router-dom";
 import { definirCle } from "../api.js";
 import { useDonnees } from "../donnees.jsx";
 import { BANDEAU_DEMO, estOuverte, parUrgence, pluriel } from "../textes.js";
-import CarteAlerte from "./CarteAlerte.jsx";
 import { Panne } from "./ui.jsx";
-import Urgence, { useVues } from "./Urgence.jsx";
+import Urgence, { PastilleAlerte, useVues } from "./Urgence.jsx";
 
 const LIENS = [
   { vers: "/", nom: "Poste de nuit", icone: LayoutDashboard },
@@ -55,20 +54,6 @@ export function Titre({ titre, onglet = titre, sousTitre, children }) {
   );
 }
 
-/** Alerte visible sur toutes les pages, sauf sur les deux écrans qui la montrent déjà. */
-function Bandeau({ ouvertes }) {
-  return (
-    <motion.div initial={{ y: -20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ opacity: 0 }} className="carte-sapin shrink-0 p-2 md:flex md:items-center">
-      <div className="flex-1"><CarteAlerte key={ouvertes[0].id} e={ouvertes[0]} large /></div>
-      {ouvertes.length > 1 && (
-        <NavLink to="/alertes" className="inline-flex min-h-11 items-center px-4 font-semibold underline underline-offset-4">
-          {ouvertes.length > 2 ? `${ouvertes.length - 1} autres alertes` : "1 autre alerte"}
-        </NavLink>
-      )}
-    </motion.div>
-  );
-}
-
 /** Demandée seulement quand l'API répond 401. */
 function CleAcces() {
   const { actualiser } = useDonnees();
@@ -105,7 +90,7 @@ export default function Cadre({ children }) {
   }, [pathname, parNavigateur]);
   const { sante, evenements, panne, message, cleRequise } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
-  const [nouvelles, voir] = useVues(ouvertes);
+  const [nouvelles, voir, rouvrir] = useVues(ouvertes);
   const urgence = nouvelles.length > 0 && pathname !== "/alertes"; // cette page montre déjà tout
   return (
     <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
@@ -114,12 +99,11 @@ export default function Cadre({ children }) {
         {cleRequise && <CleAcces />}
         {panne && <Panne>{panne} <span className="font-normal">Lancez <b>demarrer.cmd</b> si ce n'est pas fait. La page se reconnecte toute seule.</span></Panne>}
         {sante?.modele_erreur && <Panne>Nouveau modèle refusé : {sante.modele_erreur}. <span className="font-normal">Le précédent reste en service.</span></Panne>}
-        <AnimatePresence>
-          {ouvertes.length > 0 && !urgence && !["/", "/alertes"].includes(pathname) && <Bandeau ouvertes={ouvertes} />}
-        </AnimatePresence>
         {children}
       </main>
       <AnimatePresence>{urgence && <Urgence key="urgence" nouvelles={nouvelles} voir={voir} />}</AnimatePresence>
+      {/* l'accueil et la page Alertes montrent déjà les alertes ouvertes */}
+      <AnimatePresence>{ouvertes.length > 0 && !urgence && !["/", "/alertes"].includes(pathname) && <PastilleAlerte key="pastille" ouvertes={ouvertes} rouvrir={rouvrir} />}</AnimatePresence>
       <div aria-live="polite" className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 md:bottom-8">
         {message && <p className="rounded-full bg-[#101a14] px-5 py-3 font-semibold text-white shadow-xl">{message}</p>}
       </div>

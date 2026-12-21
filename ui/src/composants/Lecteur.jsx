@@ -1,4 +1,4 @@
-// Lecteur synchronisé : vidéo, squelette et courbe P(chute) commandés par une seule tête de lecture.
+// Lecteur synchronisé : vidéo, squelette et courbe (score, inclinaison ou descente) commandés par une seule tête de lecture.
 import { Eye, EyeOff, Film, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -7,7 +7,7 @@ import { actionA, cadre, etape, garderVideo, pose, videoDe } from "../lecture.js
 import { CLASSES, decimal, score, secondes } from "../textes.js";
 import { parProfondeur, Zone } from "./Plan.jsx";
 import { Personne } from "./Scene.jsx";
-import { Carte, EnTete, InfoBulle } from "./ui.jsx";
+import { Carte, EnTete, InfoBulle, Segment } from "./ui.jsx";
 
 const PAS_CLAVIER = 0.5; // secondes par appui sur une flèche
 const DANS_L_IMAGE = 0.005; // au bord exact d'une image, le navigateur montrerait parfois la précédente
@@ -72,38 +72,61 @@ function Scene({ donnees, chrono, etat, t, children }) {
   );
 }
 
-/** Traits droits entre les points réels : pas de lissage. En relecture, un point n'apparaît qu'à `t_dispo`. */
-function CourbeChute({ chrono, seuil, t, rejoue, aller }) {
-  const connus = rejoue ? chrono.courbe.filter((c) => c.t_dispo <= t).length : chrono.courbe.length;
-  const donnees = useMemo(() => chrono.courbe.map((c, i) => ({ t: c.t, p: i < connus ? c.probas.chute : null, axe: 0 })), [chrono, connus]);
+// Une seule courbe à la fois, chacune avec sa règle : jamais deux échelles sur le même graphique.
+const COURBES = {
+  score: { nom: "Score", titre: "Score de chute du modèle", ecrire: score, regle: (s) => [s, `seuil ${score(s)}`], domaine: () => [0, 1], pas: 0.5 },
+  angle: { nom: "Inclinaison", titre: "Inclinaison du tronc", ecrire: (v) => `${Math.round(v)}°`, regle: (_, r) => [r.angle_droit, `droit sous ${r.angle_droit}°`],
+    domaine: (m) => [0, Math.max(90, Math.ceil(m / 30) * 30)], pas: 30 },
+  descente: { nom: "Descente", titre: "Descente du bassin (en troncs)", ecrire: (v) => decimal(v, 1), regle: (_, r) => [r.descente_sol, `au sol dès ${decimal(r.descente_sol, 1)}`],
+    domaine: (m) => [0, Math.max(1.5, Math.ceil(m * 2) / 2)], pas: 0.5 },
+};
+
+/** Traits droits entre les points réels : pas de lissage. En relecture, rien n'est montré avant d'être connu (`t_dispo` pour le score). */
+function CourbeTemps({ chrono, donnees, seuil, t, rejoue, aller }) {
+  const [choix, setChoix] = useState("score");
+  const { mesures, fps } = donnees;
+  const c = COURBES[choix];
+  const points = useMemo(() => (choix === "score" ? chrono.courbe.map((x) => ({ t: x.t, connu: x.t_dispo, v: x.probas.chute }))
+    : mesures[choix].map((v, i) => ({ t: i / fps, connu: i / fps, v: v === null ? null : Math.max(0, v) }))), [choix, chrono, mesures, fps]);
+  const connus = rejoue ? points.filter((x) => x.connu <= t + 1e-6).length : points.length;
+  const serie = useMemo(() => points.map((x, i) => ({ ...x, p: i < connus ? x.v : null, axe: 0 })), [points, connus]);
+  const domaine = useMemo(() => c.domaine(Math.max(0, ...points.map((x) => x.v ?? 0))), [c, points]);
   const decides = chrono.evenements.filter((e) => !rejoue || e.t_alerte_s <= t);
+  const [regle, nomRegle] = c.regle(seuil, mesures?.regles);
   return (
-    <div className="h-64 min-w-0 vue:h-auto vue:min-h-0" role="img" aria-label={`Score de chute du modèle pendant la vidéo, seuil ${score(seuil)} sur 100`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={donnees} margin={{ top: 22, right: 20, left: -8, bottom: 0 }} style={{ cursor: "pointer" }}
-          onClick={(clic) => clic?.activeLabel !== undefined && aller(Number(clic.activeLabel))}>
-          <CartesianGrid vertical={false} stroke="#e6e9de" />
-          {decides.map((e) => (
-            // une descente d'une seule fenêtre reste visible
-            <ReferenceArea key={`z${e.id}`} x1={e.debut_s} x2={Math.max(e.fin_s, e.debut_s + 0.3)} fill={e.statut === "annule" ? "#b6a8fc" : "#c5f037"} fillOpacity={0.5} />))}
-          <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, chrono.duree_s < 6 ? 1 : 0)} s`} tickCount={7} axisLine={false} tickLine={false} />
-          <YAxis domain={[0, 1]} ticks={[0, 0.5, 1]} tickFormatter={score} axisLine={false} tickLine={false} />
-          <ReferenceLine y={seuil} stroke="#5c655f" strokeDasharray="6 5" label={{ value: `seuil ${score(seuil)}`, position: "insideBottomRight", fill: "#5c655f", fontSize: 14 }} />
-          {decides.map((e) => (
-            <ReferenceLine key={`d${e.id}`} x={e.t_alerte_s} stroke="#0d392a" strokeWidth={2}
-              label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: e.t_alerte_s > 0.85 * chrono.duree_s ? "insideTopRight" : "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
-          {rejoue && <ReferenceLine x={t} stroke="#f7785a" strokeWidth={2.5} />}
-          <Tooltip content={<InfoBulle rendu={(c) => <>{secondes(c.t)} · score <b>{c.p === null ? "pas encore connu" : score(c.p)}</b></>} />} />
-          {/* invisible : garde les axes et le seuil tant qu'aucun point n'est connu */}
-          <Line dataKey="axe" stroke="none" dot={false} activeDot={false} isAnimationActive={false} />
-          <Line dataKey="p" type="linear" stroke="#0d392a" strokeWidth={3} dot={{ r: 3.5, fill: "#0d392a" }} isAnimationActive={false} />
-        </LineChart>
-      </ResponsiveContainer>
+    <div className="flex min-h-0 min-w-0 flex-col gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="font-semibold">{c.titre}</p>
+        {mesures && <Segment nom="Courbe affichée" options={Object.fromEntries(Object.entries(COURBES).map(([k, x]) => [k, x.nom]))} valeur={choix} onChange={setChoix} />}
+      </div>
+      {!points.length ? <p className="text-gris">Pas de courbe : la vidéo est trop courte ou la personne trop peu visible.</p> : (
+        <div className="h-64 min-w-0 vue:h-auto vue:min-h-0 vue:flex-1" role="img" aria-label={`${c.titre} pendant la vidéo, ${nomRegle}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={serie} margin={{ top: 22, right: 20, left: -8, bottom: 0 }} style={{ cursor: "pointer" }}
+              onClick={(clic) => clic?.activeLabel !== undefined && aller(Number(clic.activeLabel))}>
+              <CartesianGrid vertical={false} stroke="#e6e9de" />
+              {decides.map((e) => (
+                // une descente d'une seule fenêtre reste visible
+                <ReferenceArea key={`z${e.id}`} x1={e.debut_s} x2={Math.max(e.fin_s, e.debut_s + 0.3)} fill={e.statut === "annule" ? "#b6a8fc" : "#c5f037"} fillOpacity={0.5} />))}
+              <XAxis dataKey="t" type="number" domain={[0, chrono.duree_s]} tickFormatter={(v) => `${decimal(v, chrono.duree_s < 6 ? 1 : 0)} s`} tickCount={7} axisLine={false} tickLine={false} />
+              <YAxis domain={domaine} ticks={Array.from({ length: Math.round(domaine[1] / c.pas) + 1 }, (_, i) => i * c.pas)} tickFormatter={c.ecrire} axisLine={false} tickLine={false} />
+              <ReferenceLine y={regle} stroke="#5c655f" strokeDasharray="6 5" label={{ value: nomRegle, position: "insideBottomRight", fill: "#5c655f", fontSize: 14 }} />
+              {decides.map((e) => (
+                <ReferenceLine key={`d${e.id}`} x={e.t_alerte_s} stroke="#0d392a" strokeWidth={2}
+                  label={{ value: e.statut === "annule" ? "alerte annulée" : "alerte décidée", position: e.t_alerte_s > 0.85 * chrono.duree_s ? "insideTopRight" : "top", fill: "#0d392a", fontSize: 14, fontWeight: 700 }} />))}
+              {rejoue && <ReferenceLine x={t} stroke="#f7785a" strokeWidth={2.5} />}
+              <Tooltip content={<InfoBulle rendu={(x) => <>{secondes(x.t)} · <b>{x.v === null ? "non mesuré" : x.p === null ? "pas encore connu" : c.ecrire(x.p)}</b></>} />} />
+              {/* invisible : garde les axes et la règle tant qu'aucun point n'est connu */}
+              <Line dataKey="axe" stroke="none" dot={false} activeDot={false} isAnimationActive={false} />
+              <Line dataKey="p" type="linear" stroke="#0d392a" strokeWidth={choix === "score" ? 3 : 2} dot={choix === "score" ? { r: 3.5, fill: "#0d392a" } : false} isAnimationActive={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>)}
     </div>
   );
 }
 
-function Commandes({ id, donnees, chrono, seuil, onInstant }) {
+function Commandes({ id, donnees, chrono, seuil, onInstant, cible }) {
   const [video, setVideo] = useState(() => videoDe(id));
   const duree = chrono.duree_s;
   const alerte = chrono.evenements[0]?.t_alerte_s;
@@ -142,6 +165,7 @@ function Commandes({ id, donnees, chrono, seuil, onInstant }) {
   // espace et flèches partout sur la page, sauf dans un champ ou sur un bouton qui ont déjà leur usage
   const { aller, basculer, t } = l;
   useEffect(() => { onInstant?.(t); }, [onInstant, t]);
+  useEffect(() => { if (cible) aller(cible.t); }, [cible, aller]);
   useEffect(() => {
     const touche = (ev) => {
       if (ev.ctrlKey || ev.altKey || ev.metaKey) return;
@@ -171,8 +195,7 @@ function Commandes({ id, donnees, chrono, seuil, onInstant }) {
               className={`absolute inset-0 size-full object-contain ${masquee ? "opacity-0" : ""}`} />}
           </Scene>
         </div>
-        {chrono.courbe.length ? <CourbeChute chrono={chrono} seuil={seuil} t={l.t} rejoue={l.rejoue} aller={aller} />
-          : <p className="text-gris">Pas de courbe : la vidéo est trop courte ou la personne trop peu visible.</p>}
+        <CourbeTemps chrono={chrono} donnees={donnees} seuil={seuil} t={l.t} rejoue={l.rejoue} aller={aller} />
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <button type="button" className="bouton" onClick={basculer}>{l.joue ? <Pause className="size-4.5" aria-hidden /> : <Play className="size-4.5" aria-hidden />}{l.joue ? "Pause" : "Lire"}</button>
@@ -188,8 +211,9 @@ function Commandes({ id, donnees, chrono, seuil, onInstant }) {
   );
 }
 
-/** `onInstant(t)` et `onDonnees(squelette)` : pour expliquer ailleurs dans la page l'instant affiché ici. */
-export default function Lecteur({ id, chrono, seuil, onInstant, onDonnees }) {
+/** `cible` ({ t }, un nouvel objet à chaque demande) : instant demandé par une autre carte de la page.
+    `onInstant(t)` et `onDonnees(squelette)` : pour expliquer ailleurs dans la page l'instant affiché ici. */
+export default function Lecteur({ id, chrono, seuil, onInstant, onDonnees, cible }) {
   const [donnees, setDonnees] = useState(null);
   const [erreur, setErreur] = useState(null);
   useEffect(() => {
@@ -199,7 +223,7 @@ export default function Lecteur({ id, chrono, seuil, onInstant, onDonnees }) {
   }, [id, onDonnees]);
   return (
     <Carte index={3} className="carte flex min-w-0 flex-col vue:min-h-80">
-      {donnees?.points?.length ? <Commandes id={id} donnees={donnees} chrono={chrono} seuil={seuil} onInstant={onInstant} />
+      {donnees?.points?.length ? <Commandes id={id} donnees={donnees} chrono={chrono} seuil={seuil} onInstant={onInstant} cible={cible} />
         : <p className="text-gris">{erreur ? `Relecture impossible : ${erreur}` : donnees ? "Aucune image à revoir." : "Chargement du squelette…"}</p>}
     </Carte>
   );

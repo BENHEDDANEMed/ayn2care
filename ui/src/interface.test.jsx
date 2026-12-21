@@ -6,6 +6,7 @@ import CarteAlerte from "./composants/CarteAlerte.jsx";
 import { FournisseurDonnees } from "./donnees.jsx";
 import { actionA, boite, borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
 import { FILTRES, situation } from "./pages/Direct.jsx";
+import { actions, bandes, bilan, moments, sommet, vitesses } from "./mouvement.js";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
 import { duree, erreurAnalyse, lieu, parUrgence, phrase, position, secondes, troisReponses } from "./textes.js";
 
@@ -141,6 +142,31 @@ describe("Lecteur", () => {
   });
 });
 
+describe("Analyse du mouvement", () => {
+  const donnees = { fps: 2, mesures: { angle: [5, null, 80, 70], descente: [0, 0, 1, 1.2], immobile: [null, false, false, true], regles: {} } };
+  const courbe = [{ t: 1, t_dispo: 1, probas: { chute: 0.2, autre: 0.8 } }, { t: 2, t_dispo: 1.5, probas: { chute: 0.9, autre: 0.1 } }];
+  it("mesure la vitesse sans inventer de valeur quand le squelette manque", () => {
+    expect(vitesses([0, 0.5, null, 1], 2)).toEqual([null, 1, null, null]);
+    expect(sommet([null, null], 2)).toBeNull();
+    const b = bilan(donnees);
+    expect([b.vitesse, b.angle, b.descente]).toEqual([{ valeur: 2, t: 1 }, { valeur: 80, t: 1 }, { valeur: 1.2, t: 1.5 }]);
+    expect(b.immobile).toEqual({ valeur: 0.5, part: 1 / 3 });
+  });
+  it("classe les mouvements et place chaque fenêtre, un trou reste un trou", () => {
+    expect(actions(courbe).map((a) => a.classe)).toEqual(["chute", "autre"]);
+    expect(actions([])).toEqual([]);
+    expect(bandes(courbe, 4).map((x) => [x.gauche, x.largeur])).toEqual([[12.5, 25], [37.5, 25]]);
+    const [, , c, d] = bandes([1, 2, 3, 8].map((t) => ({ t })), 10);
+    expect(c.gauche + c.largeur).toBeLessThan(d.gauche);
+  });
+  it("range les moments dans l'ordre, avec ou sans alerte", () => {
+    const e = { id: 1, t_alerte_s: 1.8, statut: "confirme", raison: "au sol, immobile" };
+    expect(moments({ courbe, evenements: [e] }, 0.5, donnees).map((m) => [m.t, m.type])).toEqual([[1, "vitesse"], [1, "angle"], [1.5, "modele"], [1.8, "decision"]]);
+    expect(moments({ courbe, evenements: [] }, 0.95, null).map((m) => m.type)).toEqual(["score"]);
+    expect(moments({ courbe: [], evenements: [] }, 0.5, null)).toEqual([]);
+  });
+});
+
 describe("Écrans", () => {
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
   const servir = (evenements, accuse) => vi.stubGlobal("fetch", vi.fn(async (url, o) => {
@@ -159,14 +185,17 @@ describe("Écrans", () => {
     expect(await screen.findByText("C'est noté, vous prenez l'alerte en charge.")).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith("/api/v1/events/7/ack", expect.objectContaining({ body: JSON.stringify({ par: "Inès" }) }));
   });
-  it("montre un panneau urgent, que « J'ai vu » réduit au bandeau et que l'escalade fait revenir", async () => {
+  it("montre un panneau urgent, que la croix réduit à une pastille et que l'escalade fait revenir", async () => {
     const e = ev(7, { alerte_le: Date.now() / 1000, chambre: "12" });
     servir([e]);
     ouvrir("/analyser");
     expect(await screen.findByText("Urgent : chute détectée")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "J'ai vu" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Fermer le panneau/ }));
     await waitFor(() => expect(screen.queryByText("Urgent : chute détectée")).toBeNull());
-    expect(await screen.findByText("J'y vais")).toBeInTheDocument(); // vue, mais pas prise en charge
+    fireEvent.click(await screen.findByRole("button", { name: /^1 alerte sans réponse/ })); // vue, mais pas prise en charge
+    expect(await screen.findByText("Urgent : chute détectée")).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByText("Urgent : chute détectée")).toBeNull());
     expect(fetch).not.toHaveBeenCalledWith("/api/v1/events/7/ack", expect.anything());
     cleanup();
     servir([{ ...e, alerte: "escaladee" }]);

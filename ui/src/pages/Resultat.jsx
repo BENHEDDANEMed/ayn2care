@@ -1,14 +1,15 @@
-// Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur, l'explication de chaque étape et les détails techniques.
-import { BedDouble, Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+// Analyse du mouvement : trois réponses, indicateurs, décision et lecteur, mouvements reconnus et moments à revoir, puis chaque étape et les détails techniques.
+import { BedDouble, Circle, CircleCheck, LoaderCircle, Plus } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { analyse as lireAnalyse, chronologie } from "../api.js";
 import { Titre } from "../composants/Cadre.jsx";
 import Etapes from "../composants/Etapes.jsx";
 import Lecteur from "../composants/Lecteur.jsx";
-import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
+import { Decision, Indicateurs, Moments, Mouvements } from "../composants/Mouvement.jsx";
+import { Carte, Panne } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, position, pourcent, score, secondes, troisReponses } from "../textes.js";
+import { CLASSES, decimal, duree, erreurAnalyse, lieu, pourcent, secondes, troisReponses } from "../textes.js";
 
 // Choix d'AFFICHAGE, pas une mesure : sous 60 % d'images avec une personne visible, on demande de vérifier.
 const COUVERTURE_FAIBLE = 0.6;
@@ -25,37 +26,6 @@ function Attente({ debut }) {
         <li className="flex gap-3 text-gris"><Circle className="size-6" aria-hidden />Résultat</li>
       </ul>
     </Carte>
-  );
-}
-
-/** L'idée du projet : le modèle s'inquiète, puis les règles vérifient. Les deux cartes sont côte à côte. */
-function DeuxRegards({ chrono, seuil }) {
-  const p = chrono.courbe.length ? Math.max(...chrono.courbe.map((c) => c.probas.chute)) : null;
-  return (
-    <div className="grid gap-4 md:pile:grid-cols-2 vue:gap-3">
-      <Carte index={1}>
-        <EnTete titre={<span className="flex items-center gap-2"><Eye className="size-5" aria-hidden />Premier regard : le modèle</span>} />
-        {p === null ? <p className="mt-3">Vidéo trop courte ou personne trop peu visible : le modèle n'a rien pu analyser.</p> : (
-          <>
-            <p className="chiffres mt-1 text-[2.3rem] leading-tight font-bold">{score(p)}<span className="text-[1.1rem] font-semibold text-gris"> / 100</span></p>
-            <p className="text-gris">Score du modèle le plus haut · seuil {score(seuil)}. Ce n'est pas une probabilité.</p>
-            <p className="mt-2">{p >= seuil ? "La descente ressemble à une chute." : "Le modèle n'a rien signalé."}</p>
-          </>)}
-      </Carte>
-      <Carte index={2}>
-        <EnTete titre={<span className="flex items-center gap-2"><ListChecks className="size-5" aria-hidden />Second regard : les règles</span>} />
-        {!chrono.evenements.length && <p className="mt-3">{p === null ? "Rien à vérifier : aucune mesure." : "Aucune descente à vérifier."}</p>}
-        {chrono.evenements.map((e) => (
-          <div key={e.id} className="mt-3">
-            {/* ici c'est la décision qui compte ; le suivi de l'alerte est sur la page Alertes */}
-            <Pastille etat={e.statut} />
-            <p className="mt-2">{decideSeul(e) && <b>Décidé par le second regard. </b>}{phrase(e.raison)}</p>
-            {position(e) && <p className="mt-1"><b>D'après le plan :</b> {position(e)}.</p>}
-            <p className="text-gris">Décidé à {secondes(e.t_alerte_s)} dans la vidéo</p>
-          </div>
-        ))}
-      </Carte>
-    </div>
   );
 }
 
@@ -81,6 +51,10 @@ function Contenu({ id, a, chrono }) {
   const seuil = chrono.seuil_analyse ?? chrono.seuil; // le seuil qui a servi, même s'il a changé depuis
   const [t, setT] = useState(0);
   const [donnees, setDonnees] = useState(null);
+  const [cible, setCible] = useState(null); // instant demandé par une carte de la page
+  const lecteur = useRef(null);
+  const aller = useCallback((s) => { setCible({ t: s }); lecteur.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" }); }, []);
+  const mesuree = donnees?.mesures && donnees.points.length > 0;
   const questions = ["Que s'est-il passé ?", "Qu'est-ce que cela veut dire ?", "Que faire ?"];
   return (
     <>
@@ -91,11 +65,16 @@ function Contenu({ id, a, chrono }) {
           {troisReponses(a, chrono.evenements).map((r, i) => <div key={i}><dt className="text-brume">{questions[i]}</dt><dd className="mt-1 text-[1.4rem] leading-snug vue:text-[1.25rem] font-bold tracking-tight">{r}</dd></div>)}
         </dl>
       </Carte>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-[30rem] vue:shrink-0 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.4fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
-        <DeuxRegards chrono={chrono} seuil={seuil} />
-        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} onInstant={setT} onDonnees={setDonnees} />
+      {mesuree && <Indicateurs donnees={donnees} />}
+      <div ref={lecteur} className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:h-[34rem] vue:shrink-0 vue:grid-cols-[minmax(0,1fr)_minmax(0,3.2fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
+        <Decision chrono={chrono} seuil={seuil} />
+        <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} onInstant={setT} onDonnees={setDonnees} cible={cible} />
       </div>
-      {donnees?.mesures && donnees.points.length > 0 && <Etapes donnees={donnees} chrono={chrono} seuil={seuil} t={t} />}
+      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 vue:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] vue:gap-3">
+        <Mouvements chrono={chrono} t={t} aller={aller} />
+        <Moments chrono={chrono} seuil={seuil} donnees={donnees} t={t} aller={aller} />
+      </div>
+      {mesuree && <Etapes donnees={donnees} chrono={chrono} seuil={seuil} t={t} />}
       <Details a={a} chrono={chrono} />
     </>
   );
