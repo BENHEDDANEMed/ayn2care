@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from "framer-motion";
-import { Bell, FlaskConical, LayoutDashboard, Video } from "lucide-react";
+import { Bell, Camera, FlaskConical, LayoutDashboard, Video } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { NavLink, useLocation, useNavigationType } from "react-router-dom";
 import { definirCle } from "../api.js";
@@ -10,6 +10,7 @@ import { Panne } from "./ui.jsx";
 
 const LIENS = [
   { vers: "/", nom: "Poste de nuit", icone: LayoutDashboard },
+  { vers: "/direct", nom: "Direct", icone: Camera },
   { vers: "/analyser", nom: "Analyser une vidéo", icone: Video },
   { vers: "/alertes", nom: "Alertes", icone: Bell },
 ];
@@ -101,14 +102,15 @@ export default function Cadre({ children }) {
     main.current.scrollTop = 0; // en vue unique, c'est <main> qui défile
     main.current.focus({ preventScroll: true });
   }, [pathname, parNavigateur]);
-  const { evenements, panne, message, cleRequise } = useDonnees();
+  const { sante, evenements, panne, message, cleRequise } = useDonnees();
   const ouvertes = (evenements ?? []).filter(estOuverte).sort(parUrgence);
   return (
     <div className="flex min-h-screen vue:h-dvh vue:min-h-0">
       <Navigation ouvertes={ouvertes.length} />
       <main ref={main} tabIndex={-1} className="outline-none! flex min-w-0 flex-1 flex-col gap-4 px-4 pt-5 pb-24 md:pr-7 md:pb-8 md:pl-2 vue:gap-3 vue:overflow-y-auto vue:py-3 vue:pr-4">
         {cleRequise && <CleAcces />}
-        {panne && <Panne>{panne} <span className="font-normal">Les données affichées peuvent être anciennes. Nouvel essai automatique.</span></Panne>}
+        {panne && <Panne>{panne} <span className="font-normal">Lancez <b>demarrer.cmd</b> si ce n'est pas fait. La page se reconnecte toute seule.</span></Panne>}
+        {sante?.modele_erreur && <Panne>Nouveau modèle refusé : {sante.modele_erreur}. <span className="font-normal">Le précédent reste en service.</span></Panne>}
         <AnimatePresence>
           {ouvertes.length > 0 && !["/", "/alertes"].includes(pathname) && <Bandeau ouvertes={ouvertes} />}
         </AnimatePresence>

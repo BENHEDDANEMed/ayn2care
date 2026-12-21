@@ -7,6 +7,7 @@ import { Titre } from "../composants/Cadre.jsx";
 import { Carte, Panne, Segment } from "../composants/ui.jsx";
 import { useDonnees } from "../donnees.jsx";
 import { garderVideo } from "../lecture.js";
+import { FICHIER_VIDE } from "../textes.js";
 
 const FORMATS = ".mp4,.avi,.mov,.mkv,.npz";
 const TAILLE_MAX = 300 * 1024 * 1024; // même limite que l'API : on prévient avant un envoi inutile
@@ -31,6 +32,7 @@ export default function Analyser() {
     setErreur(null);
     if (!f) return;
     if (!FORMATS.split(",").some((x) => f.name.toLowerCase().endsWith(x))) setErreur("Format refusé. Choisissez une vidéo .mp4, .avi, .mov, .mkv ou un squelette .npz.");
+    else if (!f.size) setErreur(FICHIER_VIDE);
     else if (f.size > TAILLE_MAX) setErreur("Fichier trop gros : 300 Mo au plus.");
     else setFichier(f);
   };

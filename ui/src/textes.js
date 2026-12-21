@@ -90,6 +90,8 @@ export function troisReponses(analyse, evenements) {
     [...new Set(analyse.explication.map(phrase))].join(" "), "Rien à faire."];
 }
 
+export const FICHIER_VIDE = "Ce fichier est vide (0 octet) : l'enregistrement ou la copie n'a pas abouti. Copiez à nouveau la vidéo.";
+
 /** Message d'échec de l'API -> [ce qui se passe, quoi faire]. */
 export const erreurAnalyse = (message) => ((message ?? "").includes("module manquant")
   ? ["Ce poste n'a pas encore le module qui lit les vidéos.",

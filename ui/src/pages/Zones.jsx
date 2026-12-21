@@ -61,7 +61,7 @@ function Dessin({ w, h, surfaces, setSurfaces, choisie, setChoisie, poses, video
   };
   const s = surfaces[choisie];
   return (
-    <div className="relative min-h-0 overflow-hidden rounded-xl bg-sapin pile:aspect-[4/3] vue:flex-1">
+    <div className="relative min-h-0 overflow-hidden rounded-xl bg-nuit pile:aspect-[4/3] vue:flex-1">
       {urlImage ? <img src={urlImage} alt="" className="absolute inset-0 size-full object-contain" />
         : urlVideo && <video src={urlVideo} muted playsInline preload="auto" aria-hidden className="absolute inset-0 size-full object-contain" onLoadedMetadata={(ev) => { ev.currentTarget.currentTime = instant; }} />}
       <svg ref={svg} viewBox={`0 0 ${w} ${h}`} className="absolute inset-0 size-full touch-none" role="group" aria-label="Zones de la chambre"

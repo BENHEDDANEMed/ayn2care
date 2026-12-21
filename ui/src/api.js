@@ -37,6 +37,15 @@ async function appeler(chemin, options = {}, delai = 8000) {
   }
 }
 
+/** Même appel, mais la réponse est un fichier. */
+async function telecharger(chemin, options) {
+  const cle = sessionStorage.getItem("cle");
+  const r = await fetch(BASE + chemin, { ...options, headers: cle ? { "X-Cle-API": cle } : {} }).catch(() => null);
+  if (!r) throw new ErreurAPI("L'API ne répond pas.", { injoignable: true });
+  if (!r.ok) throw new ErreurAPI((await r.json().catch(() => null))?.detail ?? `Erreur ${r.status}`, { code: r.status });
+  return r.blob();
+}
+
 const enJson = (corps) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corps) });
 
 export const sante = () => appeler("/health", {}, 4000);
@@ -52,6 +61,18 @@ export const qualifier = (id, verdict, commentaire) =>
 
 export const zones = (chambre) => appeler(`/v1/zones?chambre=${encodeURIComponent(chambre)}`);
 export const dessinerZones = (chambre, corps) => appeler(`/v1/zones?chambre=${encodeURIComponent(chambre)}`, { ...enJson(corps), method: "PUT" });
+
+// --- direct : une image, une réponse, puis l'image suivante. Aucune file d'attente, donc aucun retard qui s'accumule. ---
+export const ouvrirDirect = (options) => appeler("/v1/direct", enJson(options), 120000); // premier lancement : chargement du modèle de pose
+export const imageDirect = (id, t, image) => appeler(`/v1/direct/${id}/image?t=${t.toFixed(4)}`, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body: image }, 10000);
+export const fermerDirect = (id) => appeler(`/v1/direct/${id}/fin`, { method: "POST", keepalive: true }, 20000);
+
+/** Un AVI que le navigateur ne lit pas -> MP4. Le serveur efface les deux fichiers. */
+export async function versMp4(fichier) {
+  const corps = new FormData();
+  corps.append("fichier", fichier, fichier.name);
+  return telecharger("/v1/apercu", { method: "POST", body: corps });
+}
 
 /** Envoi d'une vidéo ou d'un squelette .npz -> identifiant de l'analyse. Jusqu'à 300 Mo, donc 10 minutes au plus. */
 export async function envoyer(fichier, nom, chambre, titre) {

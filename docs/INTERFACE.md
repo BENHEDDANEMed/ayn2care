@@ -5,7 +5,7 @@ Décision de Zineb (19/12/2026) : **pas de Streamlit**. Le style suit le modèle
 
 ## Lancer
 
-Trois commandes, depuis la racine du dépôt (Node 22 et le `.venv` de l'API) :
+Double-clic sur `demarrer.cmd`. Ou, à la main, trois commandes, depuis la racine du dépôt (Node 22 et le `.venv` de l'API) :
 
 ```powershell
 $env:AYN2_DATA = "data/api_demo"; .venv\Scripts\python -m uvicorn api.main:app --port 8000
@@ -31,8 +31,8 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 | `src/textes.js` | Raisons techniques → phrases simples, nombres en français |
 | `src/nuit.js` | Calculs d'affichage du Poste de nuit (fonctions pures) |
 | `src/lecture.js` | Calculs du lecteur (points visibles, étape connue à l'instant t) et vidéo gardée dans l'onglet |
-| `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Lecteur` (vidéo, squelette, courbe), `Plan` (zones dessinées), `Soignant`, `ui` (cartes, pastilles) |
-| `src/pages/` | `Poste` (accueil), `Analyser`, `Resultat`, `Zones` (dessiner le lit et le sol), `Alertes` |
+| `src/composants/` | `Cadre` (navigation, bandeau d'alerte), `CarteAlerte`, `Lecteur` (vidéo, squelette, courbe), `Plan` (zones dessinées), `Scene` (squelette et cadre sur l'image), `Soignant`, `ui` (cartes, pastilles) |
+| `src/pages/` | `Poste` (accueil), `Direct` (caméra ou vidéo jouée en direct), `Analyser`, `Resultat`, `Zones` (dessiner le lit et le sol), `Alertes` |
 | `demo/scenarios.py` | Cinq squelettes synthétiques, écrits dans `public/demo/` (non versionné) |
 | `Dockerfile`, `nginx/` | Image de production : fichiers statiques et relais `/api` (voir [DOCKER.md](DOCKER.md)) |
 
@@ -49,6 +49,10 @@ Tests : `npm test` dans `ui/`, et `.venv\Scripts\python tests\test_ui.py` à la 
 - **Blocs réunis dans la frise** : si deux analyses d'une chambre se touchent, on garde l'état le plus urgent et on écrit le nombre. L'heure n'est jamais décalée.
 - **« Résultat à vérifier » sous 60 % d'images avec une personne visible** : choix d'affichage (`COUVERTURE_FAIBLE`), pas une mesure.
 - **Couleur toujours doublée d'un mot**, police embarquée (Plus Jakarta Sans, licence OFL) : l'interface marche sans Internet.
+- **Squelette dessiné sur la vraie vidéo**, avec un cadre et le nom de l'action. Le cadre entoure les points visibles : ce n'est pas la boîte du détecteur. Sans vidéo (page rechargée), fond bleu nuit et bouton « Rouvrir la vidéo ».
+- **Direct : l'image montrée est celle qui vient d'être analysée**, pas la plus récente. Le dessin tombe donc juste, avec environ un dixième de seconde de retard.
+- **AVI** : si le navigateur ne lit pas la vidéo, le serveur en renvoie une copie MP4 et n'en garde rien.
+- **Reconnexion** : si l'API redémarre pendant le direct, une nouvelle séance s'ouvre toute seule.
 - **Zones dessinées à la main, une fois par chambre** : la caméra est fixe, un modèle de plus n'est donc pas nécessaire. On ajoute une forme, puis on tire ses quatre coins (souris, doigt ou flèches du clavier). La photo de la chambre reste dans le navigateur.
 - **La position précise l'alerte, elle ne l'annule jamais** : « allongée sur le lit » aide à trier, mais une chute du lit ou sur le lit reste une chute. L'effet sur les fausses alarmes n'est pas mesuré : il faudra dessiner les zones des vraies vidéos.
 

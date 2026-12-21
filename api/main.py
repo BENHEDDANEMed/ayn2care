@@ -15,6 +15,8 @@ Lancer : uvicorn api.main:app --port 8000      puis ouvrir http://localhost:8000
 | GET     | /v1/settings                   | Réglages en vigueur |
 | PUT     | /v1/settings/alarm-budget      | Budget de fausses alarmes -> seuil |
 | GET,PUT | /v1/zones?chambre=             | Lit, sol... dessinés pour une chambre |
+| POST    | /v1/direct, puis /v1/direct/{id}/image?t= et /fin | Détection en direct, une image JPEG à la fois |
+| POST    | /v1/apercu                     | Vidéo illisible par le navigateur -> MP4, rien n'est gardé |
 | WS      | /v1/ws/alerts                  | Flux : alerte, escalade, accusé |
 | GET     | /health, /v1/model             | Santé ; version et empreinte du modèle |
 
@@ -24,28 +26,35 @@ est extrait (EF5) : on ne garde que le squelette `.npz`.
 """
 import asyncio
 import hmac
+import io
 import json
 import logging
 import os
 import pathlib
+import subprocess
+import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from typing import Literal, Optional
 from urllib.parse import urlsplit
 
 import numpy as np
-from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.concurrency import run_in_threadpool
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field, FiniteFloat, model_validator
+from starlette.background import BackgroundTask
 
 from api.store import Store
 from src.decision.decider import Reglages
 from src.decision.surface import adapter, relation
-from src.pipeline import CLASSES, analyser, analyser_squelette, charger_detecteur
+from src.model.vivant import ModeleVivant
+from src.pipeline import CLASSES, MODELE, analyser, analyser_squelette, charger_detecteur
 
 RACINE = pathlib.Path(__file__).resolve().parents[1]
 VIDEOS = {'.mp4', '.avi', '.mov', '.mkv'}
@@ -55,6 +64,8 @@ TABLE_BUDGET = RACINE / 'models' / 'budget_seuils.json'
 PUBLIC = {'/health', '/docs', '/redoc', '/openapi.json'}                 # aucune donnée de résident sur ces routes
 LOCAUX = {'127.0.0.1', '::1', 'testclient'}                              # 'testclient' : client de test de FastAPI
 CLE_MIN = 16
+IMAGE_MAX, PIXELS_MAX = 2 * 1024 * 1024, 1920 * 1920            # une image du direct
+SILENCE_S = 10.0                        # séance en direct sans nouvelle image (onglet fermé) : enregistrée et fermée
 journal = logging.getLogger('ayn2care')
 
 
@@ -79,6 +90,11 @@ class Accuse(BaseModel):
 class Qualification(BaseModel):
     verdict: Literal['vraie_chute', 'fausse_alarme', 'autre']
     commentaire: Optional[str] = Field(None, max_length=500)
+
+
+class Direct(BaseModel):
+    chambre: Optional[str] = Field(None, max_length=80)
+    titre: Optional[str] = Field(None, max_length=80)
 
 
 class Budget(BaseModel):
@@ -113,7 +129,8 @@ def seuil_pour_budget(budget_jour, table):
     return min(table, key=lambda l: (l['fa_par_heure'], -l['seuil'])), False
 
 
-def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, table_budget=TABLE_BUDGET, boucle=True, cle=None):
+def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, table_budget=TABLE_BUDGET, boucle=True, cle=None,
+               modele=MODELE):
     """`horloge`, `detecteur` et `boucle` se remplacent dans les tests (horloge simulée pour l'escalade)."""
     cle = os.environ.get('AYN2_CLE', '') if cle is None else cle
     if cle and len(cle) < CLE_MIN:
@@ -129,7 +146,14 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     (dossier / 'squelettes').mkdir(parents=True, exist_ok=True)
     (dossier / 'tmp').mkdir(exist_ok=True)
     store = Store(dossier / 'ayn2care.db')
-    det = detecteur or charger_detecteur()
+    vivant = None if detecteur else ModeleVivant(modele, charger_detecteur)
+    direct = dict(id=None, seance=None, vu=0.0, tracker=tracker)
+    verrou_direct = threading.Lock()                            # une image à la fois : le suivi garde un état
+    fil_direct = ThreadPoolExecutor(1, 'direct')                # toujours le même fil : PyTorch recrée ses propres fils pour chaque nouvel appelant (104 ms par image au lieu de 175)
+
+    def en_service():
+        return detecteur or vivant.actuel()                     # relit models/model.onnx s'il a changé
+
     table_budget = pathlib.Path(table_budget)
 
     def verifier_escalades():
@@ -147,6 +171,8 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
             while True:
                 try:
                     verifier_escalades()
+                    if direct['id'] and horloge() - direct['vu'] > SILENCE_S:
+                        await run_in_threadpool(fermer_direct, None, True)
                 except Exception:                               # une base occupée ne doit pas arrêter l'escalade pour toujours
                     journal.exception('escalade')
                 await asyncio.sleep(1)
@@ -154,6 +180,8 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         yield
         if tache:
             tache.cancel()
+        fermer_direct()
+        fil_direct.shutdown(wait=False)
 
     app = FastAPI(title='AYN² Care API', version='0.1.0', lifespan=vie,
                   description='Détection de chute sur squelettes. Moteur de démonstration tant que models/model.onnx est absent.')
@@ -175,7 +203,9 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     app.state.store, app.state.verifier_escalades = store, verifier_escalades
 
     def reglages():
-        return replace(Reglages(), seuil=float(store.reglage('seuil', Reglages().seuil)))
+        """Seuil du budget choisi, sinon celui livré avec le modèle (model.json), sinon 0,5."""
+        s = store.reglage('seuil') or (vivant and vivant.fiche.get('seuil')) or Reglages().seuil
+        return replace(Reglages(), seuil=float(s))
 
     def etat_alerte(e):
         if e['alerte_le'] is None:
@@ -202,6 +232,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     def lancer(id_, chemin, est_video):
         """Tourne après la réponse (BackgroundTasks). Le fichier reçu est effacé quoi qu'il arrive."""
         try:
+            det = en_service()
             R = reglages()                                       # lu une fois : c'est ce seuil qui a servi, même s'il change ensuite
             chambre = store.analyse(id_)['chambre']
             zones = store.zones(chambre) if chambre else None
@@ -231,21 +262,18 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
 
     @app.get('/health')
     def sante():
-        return dict(etat='ok', modele=det.version, demo=det.version == 'demo')
+        det = en_service()
+        return dict(etat='ok', modele=det.version, demo=det.version == 'demo',
+                    modele_nom=vivant and vivant.fiche.get('nom'), modele_erreur=vivant and vivant.erreur)
 
     @app.get('/v1/model')
     def modele():
+        det = en_service()
         return dict(version=det.version, sha256=det.sha256, demo=det.version == 'demo', classes=CLASSES,
                     seuil=reglages().seuil, entree='skeleton (B, 32, 17, 3)', sortie='logits (B, 6) -> softmax')
 
-    @app.post('/v1/analyses', status_code=202)
-    async def envoyer(taches: BackgroundTasks, fichier: UploadFile = File(...),
-                      chambre: Optional[str] = Form(None, max_length=80), titre: Optional[str] = Form(None, max_length=80)):
-        ext = pathlib.Path(fichier.filename or '').suffix.lower()
-        if ext not in VIDEOS | {'.npz'}:
-            raise HTTPException(415, f'format refusé ({ext or "sans extension"}) : vidéo {sorted(VIDEOS)} ou squelette .npz')
-        id_ = uuid.uuid4().hex[:12]
-        chemin, taille = dossier / 'tmp' / f'{id_}{ext}', 0
+    async def recevoir(fichier, chemin):
+        taille = 0
         with open(chemin, 'wb') as f:
             while bloc := await fichier.read(1 << 20):
                 taille += len(bloc)
@@ -254,6 +282,19 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     chemin.unlink()
                     raise HTTPException(413, 'fichier trop gros (300 Mo au plus)')
                 f.write(bloc)
+        if not taille:
+            chemin.unlink()
+            raise HTTPException(422, 'fichier vide (0 octet) : copier à nouveau la vidéo')
+
+    @app.post('/v1/analyses', status_code=202)
+    async def envoyer(taches: BackgroundTasks, fichier: UploadFile = File(...),
+                      chambre: Optional[str] = Form(None, max_length=80), titre: Optional[str] = Form(None, max_length=80)):
+        ext = pathlib.Path(fichier.filename or '').suffix.lower()
+        if ext not in VIDEOS | {'.npz'}:
+            raise HTTPException(415, f'format refusé ({ext or "sans extension"}) : vidéo {sorted(VIDEOS)} ou squelette .npz')
+        id_ = uuid.uuid4().hex[:12]
+        chemin = dossier / 'tmp' / f'{id_}{ext}'
+        await recevoir(fichier, chemin)
         store.nouvelle_analyse(id_, ext.lstrip('.'), horloge(), (chambre or '').strip() or None, (titre or '').strip() or None)
         taches.add_task(lancer, id_, chemin, ext in VIDEOS)
         return dict(analysis_id=id_, etat='en_cours')
@@ -339,6 +380,122 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                                          f"{ligne['fa_par_heure'] * 24:.1f} fausses alarmes/jour"
                                          + ('' if tenu else ' (budget impossible à tenir : seuil le plus strict)'))
         return lire_reglages()
+
+    def fermer_direct(id_=None, silencieuse=False):
+        """Enregistre la séance comme une analyse : elle se revoit ensuite dans le lecteur, sans la vidéo."""
+        with verrou_direct:
+            d, seance = direct['id'], direct['seance']
+            if d is None or (id_ is not None and id_ != d) or (silencieuse and horloge() - direct['vu'] <= SILENCE_S):
+                return
+            direct.update(id=None, seance=None)
+            try:
+                res, sk, nouveaux = seance.terminer()
+                res['seuil_analyse'] = seance.R.seuil
+                np.savez_compressed(dossier / 'squelettes' / f'{d}.npz', sk=sk, idx=np.arange(len(sk)), fps=res['fps'],
+                                    **(dict(size=seance.size) if seance.size else {}))
+                for e in nouveaux:
+                    store.ajouter_evenement(d, e, horloge())
+                store.cloturer(d, res)
+            except Exception as ex:
+                journal.exception('direct %s', d)
+                store.echec(d, f'séance non enregistrée ({type(ex).__name__})')
+
+    @app.post('/v1/direct', status_code=201)
+    async def ouvrir_direct(corps: Direct = Direct()):
+        """Une seule séance à la fois (un processeur). Une séance muette depuis 10 s laisse sa place."""
+        return await asyncio.get_running_loop().run_in_executor(fil_direct, ouvrir_seance, corps)
+
+    def ouvrir_seance(corps):
+        fermer_direct(None, True)
+        with verrou_direct:
+            if direct['id']:
+                raise HTTPException(409, 'une détection en direct est déjà ouverte : fermez-la, ou attendez 10 secondes')
+            if direct['tracker'] is None:
+                try:
+                    from src.preprocess.pose import PoseTracker
+                    suivi = PoseTracker()
+                    suivi.step(np.zeros((480, 640, 3), np.uint8))           # la première image est lente : faite avant la séance
+                    direct['tracker'] = suivi
+                except ModuleNotFoundError as ex:
+                    raise HTTPException(503, f'module manquant pour la caméra : {ex.name} (installer requirements.txt)') from ex
+            from src.direct import Seance
+            chambre = (corps.chambre or '').strip() or None
+            id_ = uuid.uuid4().hex[:12]
+            seance = Seance(direct['tracker'], en_service(), reglages(), store.zones(chambre) if chambre else None)
+            store.nouvelle_analyse(id_, 'direct', horloge(), chambre, (corps.titre or '').strip() or 'Détection en direct')
+            direct.update(id=id_, seance=seance, vu=horloge())
+        return dict(analysis_id=id_, seuil=seance.R.seuil, classes=CLASSES)
+
+    def traiter_image(id_, t, octets):
+        from PIL import Image
+
+        from src.direct import DUREE_MAX_S
+        try:
+            im = Image.open(io.BytesIO(octets), formats=['JPEG'])
+            if im.width * im.height > PIXELS_MAX:               # lu dans l'en-tête, avant de décompresser
+                raise ValueError('image trop grande')
+            bgr = np.asarray(im.convert('RGB'))[..., ::-1]
+        except Exception as ex:
+            raise HTTPException(415, 'image JPEG attendue, 1920 x 1920 au plus') from ex
+        with verrou_direct:
+            if direct['id'] != id_:
+                raise HTTPException(410, 'séance terminée')
+            debut = time.perf_counter()
+            try:
+                r, nouveaux = direct['seance'].image(t, bgr)
+            except ValueError as ex:
+                raise HTTPException(409, str(ex)) from ex
+            direct['vu'] = horloge()
+            for e in nouveaux:
+                store.ajouter_evenement(id_, e, horloge())
+        r.update(ms=round(1000 * (time.perf_counter() - debut)), fini=t >= DUREE_MAX_S,
+                 evenements=[{k: e[k] for k in ('statut', 'raison', 'debut_s', 't_alerte_s', 'confiance', 'surface')} for e in nouveaux])
+        return r
+
+    @app.post('/v1/direct/{id_}/image')
+    async def image_direct(id_: str, requete: Request, t: FiniteFloat = Query(ge=0, le=660)):
+        """L'interface envoie l'image suivante quand elle a reçu cette réponse : aucune file d'attente ne se forme."""
+        octets = b''
+        async for bloc in requete.stream():
+            octets += bloc
+            if len(octets) > IMAGE_MAX:
+                raise HTTPException(413, 'image trop grosse (2 Mo au plus)')
+        return await asyncio.get_running_loop().run_in_executor(fil_direct, traiter_image, id_, t, octets)
+
+    @app.post('/v1/direct/{id_}/fin')
+    def finir_direct(id_: str):
+        trouver(id_)
+        fermer_direct(id_)
+        return etat(id_)
+
+    @app.post('/v1/apercu')
+    async def apercu(fichier: UploadFile = File(...)):
+        """Beaucoup d'AVI ne se lisent pas dans un navigateur. On renvoie un MP4, puis les deux fichiers sont effacés."""
+        ext = pathlib.Path(fichier.filename or '').suffix.lower()
+        if ext not in VIDEOS:
+            raise HTTPException(415, 'vidéo attendue')
+        id_ = uuid.uuid4().hex[:12]
+        source, sortie = dossier / 'tmp' / f'{id_}{ext}', dossier / 'tmp' / f'{id_}_apercu.mp4'
+
+        def effacer():
+            for f in (source, sortie):
+                f.unlink(missing_ok=True)
+        try:
+            await recevoir(fichier, source)
+            from imageio_ffmpeg import get_ffmpeg_exe
+            r = await run_in_threadpool(subprocess.run, [
+                get_ffmpeg_exe(), '-v', 'error', '-nostdin', '-y', '-i', str(source), '-an', '-c:v', 'libx264', '-preset', 'veryfast',
+                '-pix_fmt', 'yuv420p', '-vf', "scale=w='trunc(min(960,iw)/2)*2':h=-2", '-movflags', '+faststart', str(sortie)],
+                capture_output=True, timeout=300)
+            if r.returncode or not sortie.exists():
+                raise HTTPException(422, 'vidéo illisible')
+        except (ModuleNotFoundError, subprocess.TimeoutExpired) as ex:
+            effacer()
+            raise HTTPException(503, 'conversion impossible sur ce serveur') from ex
+        except BaseException:
+            effacer()
+            raise
+        return FileResponse(sortie, media_type='video/mp4', background=BackgroundTask(effacer))
 
     def nom_chambre(chambre: str = Query(min_length=1, max_length=80)):
         if not chambre.strip():

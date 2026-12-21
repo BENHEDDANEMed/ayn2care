@@ -7,8 +7,24 @@ const CONFIANCE_MIN = 0.3; // MIN_CONF du contrat : en dessous, le point est con
 
 /** Points visibles à l'instant t ; `null` pour un point manquant, qui ne sera relié à rien. */
 export function pose({ points, fps }, t) {
-  const image = points[Math.min(points.length - 1, Math.max(0, Math.floor(t * fps + 1e-6)))] ?? [];
-  return image.map(([x, y, c]) => (x === null || y === null || !(c >= CONFIANCE_MIN) ? null : [x, y]));
+  return visibles(points[Math.min(points.length - 1, Math.max(0, Math.floor(t * fps + 1e-6)))] ?? []);
+}
+export const visibles = (image) => image.map(([x, y, c]) => (x === null || y === null || !(c >= CONFIANCE_MIN) ? null : [x, y]));
+
+/** Cadre autour des points visibles, un peu plus large que le corps : [x, y, largeur, hauteur]. `null` sous 4 points. */
+export function boite(points) {
+  const p = points.filter(Boolean);
+  if (p.length < 4) return null;
+  const [xs, ys] = [0, 1].map((k) => p.map((q) => q[k]));
+  const [x, y, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
+  const m = Math.max(w, h) * 0.08;
+  return [x - m, y - m, w + 2 * m, h + 2 * m];
+}
+
+/** Action la plus probable d'après la dernière fenêtre connue à l'instant t ; `null` avant la première. */
+export function actionA(courbe, t) {
+  const c = courbe.filter((f) => f.t_dispo <= t + 1e-6).at(-1);
+  return c && t - c.t_dispo <= 1 ? Object.entries(c.probas).reduce((a, b) => (b[1] > a[1] ? b : a))[0] : null;
 }
 
 /** Cadre du dessin : la taille de la vidéo, sinon l'étendue des points. */

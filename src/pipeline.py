@@ -15,6 +15,7 @@ import numpy as np
 from src.decision.decider import Reglages, decider
 from src.decision.surface import adapter, relation
 from src.preprocess.windows import MIN_PRESENT, WIN_S, make_windows
+from src.suivi import SuiviRecolle
 
 CLASSES = ['chute', 'au_sol_apres_chute', 's_asseoir', 'se_pencher_ramasser', 's_allonger_volontaire', 'autre']
 MODELE = pathlib.Path(__file__).resolve().parents[1] / 'models' / 'model.onnx'
@@ -154,7 +155,7 @@ def analyser_personnes(personnes, principale, fps, size=None, detecteur=None, re
 def analyser(video, tracker=None, detecteur=None, reglages=Reglages(), zones=None):
     """Vidéo -> même résultat que `analyser_squelette`, plus le squelette montré (pour le garder au lieu de la vidéo)."""
     from src.preprocess.pose import PoseTracker, extract_video   # importé ici : ultralytics n'est utile que pour les vidéos
-    r = extract_video(str(video), tracker or PoseTracker())
+    r = extract_video(str(video), SuiviRecolle(tracker or PoseTracker()))
     res, r['sk'] = analyser_personnes(r['persons'], r['sk'], r['fps'], r['size'], detecteur, reglages, zones)
     res['ms_pose'] = round(r['ms_pose'], 1)
     return res, r

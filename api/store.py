@@ -56,21 +56,37 @@ class Store:
         with self.cx() as c:
             c.execute('UPDATE analyses SET etat=?, resultat=? WHERE id=?', ('termine', json.dumps(resultat), id_))
             for e in resultat['evenements']:
-                confirme = e['statut'] == 'confirme'
-                cur = c.execute('INSERT INTO evenements (analyse_id, numero, statut, raison, debut_s, fin_s, t_alerte_s,'
-                                ' confiance, alerte_le, surface, montre) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-                                (id_, e['numero'], e['statut'], e['raison'], e['debut_s'], e['fin_s'], e['t_alerte_s'],
-                                 e['confiance'], maintenant if confirme else None,
-                                 json.dumps(e['surface']) if e.get('surface') else None, int(e.get('montre', False))))
-                if confirme:
-                    c.execute('INSERT INTO notifications (type, evenement_id, cree_le) VALUES (?,?,?)',
-                              ('alerte', cur.lastrowid, maintenant))
+                self._ajouter(c, id_, e, maintenant)
+
+    def ajouter_evenement(self, id_, e, maintenant):
+        """En direct : l'alerte part tout de suite, sans attendre la fin de la séance."""
+        with self.cx() as c:
+            self._ajouter(c, id_, e, maintenant)
+
+    def cloturer(self, id_, resultat):
+        """Fin d'une séance en direct : ses événements sont déjà enregistrés, il reste à dire de qui le squelette est gardé."""
+        with self.cx() as c:
+            c.execute('UPDATE analyses SET etat=?, resultat=? WHERE id=?', ('termine', json.dumps(resultat), id_))
+            for e in resultat['evenements']:
+                c.execute('UPDATE evenements SET montre=? WHERE analyse_id=? AND numero=?', (int(e['montre']), id_, e['numero']))
+
+    @staticmethod
+    def _ajouter(c, id_, e, maintenant):
+        confirme = e['statut'] == 'confirme'
+        cur = c.execute('INSERT INTO evenements (analyse_id, numero, statut, raison, debut_s, fin_s, t_alerte_s,'
+                        ' confiance, alerte_le, surface, montre) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+                        (id_, e['numero'], e['statut'], e['raison'], e['debut_s'], e['fin_s'], e['t_alerte_s'],
+                         e['confiance'], maintenant if confirme else None,
+                         json.dumps(e['surface']) if e.get('surface') else None, int(e.get('montre', False))))
+        if confirme:
+            c.execute('INSERT INTO notifications (type, evenement_id, cree_le) VALUES (?,?,?)', ('alerte', cur.lastrowid, maintenant))
 
     def interrompre(self):
         """Au démarrage : une analyse restée « en_cours » a été coupée par un arrêt du serveur, elle ne finira jamais."""
         with self.cx() as c:
-            c.execute("UPDATE analyses SET etat='erreur', erreur=? WHERE etat='en_cours'",
-                      ("analyse interrompue par un redémarrage de l'API : renvoyer le fichier",))
+            for ou, message in (("source='direct'", "séance interrompue par un redémarrage de l'API : ses alertes sont gardées, pas son squelette"),
+                                ("source<>'direct'", "analyse interrompue par un redémarrage de l'API : renvoyer le fichier")):
+                c.execute(f"UPDATE analyses SET etat='erreur', erreur=? WHERE etat='en_cours' AND {ou}", (message,))
 
     def echec(self, id_, message):
         with self.cx() as c:

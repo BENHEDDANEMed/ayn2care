@@ -32,6 +32,10 @@ son SHA-256 est renvoyé par `/v1/model`.
 | POST | `/v1/events/{id}/feedback` `{"verdict": "vraie_chute"\|"fausse_alarme"\|"autre", "commentaire": "..."}` | Qualification ; `commentaire` facultatif (500 caractères au plus) : absent, le précédent est gardé |
 | GET, PUT | `/v1/settings`, `/v1/settings/alarm-budget` `{"fausses_alarmes_par_jour": 1}` | Budget -> seuil |
 | GET, PUT | `/v1/zones?chambre=` `{"w": 320, "h": 240, "surfaces": [{"classe": "lit", "polygone": [[x, y], ...]}], "analyse_id": "..."}` | Lit, canapé, chaise, fauteuil roulant, sol, dessinés pour une chambre (12 zones, 3 à 20 points, dans l'image). `analyse_id` facultatif : recalcule la description de cette analyse |
+| POST | `/v1/direct` `{"chambre": "...", "titre": "..."}` | Ouvre une séance en direct -> `analysis_id` ; 409 si une autre est ouverte |
+| POST | `/v1/direct/{id}/image?t=` (corps : une image JPEG, 2 Mo au plus) | `personnes` (17 points, `etat`, `raison`, `scores` des 6 classes, `surface`), `evenements` nouveaux, `ms`, `fini` après 10 minutes |
+| POST | `/v1/direct/{id}/fin` | Enregistre la séance comme une analyse |
+| POST | `/v1/apercu` (champ `fichier`) | Vidéo que le navigateur ne lit pas (AVI) -> MP4 ; les deux fichiers sont effacés |
 | WS | `/v1/ws/alerts` | `bonjour` (alertes ouvertes), puis `alerte`, `escalade`, `accuse` |
 | GET | `/health`, `/v1/model` | Santé ; version et empreinte du modèle |
 
@@ -49,8 +53,18 @@ son SHA-256 est renvoyé par `/v1/model`.
   description, car le lit a pu être déplacé. `timeline` renvoie `zones`, celles qui ont servi.
 - **Plusieurs personnes** : chacune est décrite avec son propre squelette. Seul le squelette montré est gardé, donc un dessin
   fait après coup ne recalcule que les événements de cette personne.
+- **Direct (`src/direct.py`)** : même modèle, mêmes fenêtres et même second regard que pour un fichier ; un test vérifie que les deux
+  donnent le même verdict. `etat` : `calme`, `descente` (signe géométrique immédiat, jamais une alerte), `verification`,
+  `alerte`, `annule`. L'image suivante part après la réponse : aucun retard ne s'accumule. HTTP plutôt que WebSocket : la clé
+  d'accès passe dans l'en-tête et le relais nginx suffit. Séance muette 10 s (onglet fermé) : enregistrée et fermée.
+- **Retard de l'alerte** : le modèle juge 3 s de mouvement, puis le second regard observe 1,5 s. Rien n'est annoncé avant la chute.
+- **Modèle remplacé à chaud (`src/model/vivant.py`)** : `models/model.onnx` est relu quand il change. Un fichier illisible ou d'une
+  autre forme est refusé, l'ancien reste, et `/health` donne `modele_erreur`. `models/model.json`, facultatif, porte `nom` et
+  `seuil` ; un budget de fausses alarmes déjà choisi passe avant ce seuil.
+- **Identifiants recollés (`src/suivi.py`)** : une personne perdue pendant sa chute puis retrouvée tout près garde son identifiant.
+  Pour les vidéos et le direct. Effet sur les vraies vidéos : **pas encore mesuré**.
 - **Analyse en tâche de fond** : l'envoi répond tout de suite (202) ; l'interface interroge l'état.
-- **Non fait ici** : comptes et rôles, flux caméra en direct (P2).
+- **Non fait ici** : comptes et rôles, plusieurs caméras à la fois, caméra réseau (RTSP).
 
 ## Accès (B8)
 

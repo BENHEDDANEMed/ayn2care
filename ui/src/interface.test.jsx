@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
 import CarteAlerte from "./composants/CarteAlerte.jsx";
 import { FournisseurDonnees } from "./donnees.jsx";
-import { borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
+import { actionA, boite, borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
+import { situation } from "./pages/Direct.jsx";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
 import { duree, erreurAnalyse, lieu, parUrgence, phrase, position, secondes, troisReponses } from "./textes.js";
 
@@ -175,8 +176,10 @@ describe("Écrans", () => {
     const { container } = ouvrir("/analyser");
     fireEvent.change(container.querySelector("input[type=file]"), { target: { files: [new File(["x"], "notes.txt")] } });
     expect(screen.getByText(/Format refusé/)).toBeInTheDocument();
+    fireEvent.change(container.querySelector("input[type=file]"), { target: { files: [new File([], "chute.mp4")] } });
+    expect(screen.getByText(/Ce fichier est vide/)).toBeInTheDocument();
     fireEvent.click(screen.getByText("Un scénario préparé"));
-    expect(screen.queryByText(/Format refusé/)).toBeNull();
+    expect(screen.queryByText(/Format refusé|Ce fichier est vide/)).toBeNull();
   });
   it("signale une API arrêtée en français", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
@@ -224,6 +227,34 @@ describe("Zones d'une chambre", () => {
     expect(envoye).toMatchObject({ w: 320, h: 240, analyse_id: "x" });
     expect(envoye.surfaces[0]).toEqual({ classe: "sol", polygone: [[0, 100], [320, 100], [320, 240]] }); // remis à la taille de cette vidéo
     expect(envoye.surfaces[1].polygone[0][0]).toBeCloseTo(96 - 3.2);
+  });
+});
+
+describe("Direct", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  const p = (etat, raison = null) => ({ etat, raison });
+  it("annonce la personne la plus à risque, et ne dit pas « rien » pendant la préparation", () => {
+    expect(situation({ pret: true, personnes: [p("calme"), p("alerte", "au sol, immobile")] })).toEqual(["alerte", "Chute détectée", "La personne est au sol et ne bouge plus."]);
+    expect(situation({ pret: true, personnes: [p("calme"), p("descente")] })[1]).toBe("Descente rapide");
+    expect(situation({ pret: false, personnes: [p("calme")] })[1]).toMatch(/3 secondes/);
+    expect(situation({ pret: true, personnes: [] })[1]).toBe("Personne dans l'image");
+  });
+  it("dessine un cadre autour des points visibles seulement", () => {
+    expect(boite([[0, 0], null, [100, 0], [100, 50], [0, 50]])).toEqual([-8, -8, 116, 66]);
+    expect(boite([[0, 0], [1, 1], null])).toBeNull();
+  });
+  it("ne montre l'action qu'une fois la fenêtre connue, puis l'oublie", () => {
+    const courbe = [{ t_dispo: 3, probas: { chute: 0.1, autre: 0.9 } }, { t_dispo: 3.5, probas: { chute: 0.8, autre: 0.2 } }];
+    expect([2.9, 3, 3.6, 5].map((t) => actionA(courbe, t))).toEqual([null, "autre", "chute", null]);
+  });
+  it("explique une caméra bloquée et permet de recommencer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => [] })));
+    vi.stubGlobal("navigator", { ...navigator, mediaDevices: { getUserMedia: async () => { throw Object.assign(new Error("x"), { name: "NotAllowedError" }); } } });
+    render(<MemoryRouter initialEntries={["/direct"]}><App /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "Démarrer" }));
+    expect(await screen.findByText(/La caméra est bloquée/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Démarrer" })).toBeEnabled();
+    expect(fetch).not.toHaveBeenCalledWith("/api/v1/direct", expect.anything()); // aucune séance ouverte pour rien
   });
 });
 
