@@ -27,11 +27,17 @@ def videos(dossier):
 
 
 def modeles():
+    source = R / 'data' / 'processed' / 'modeles_hors_scene'
+    manque = [f.name for f in (source / f'3.0_{s}_g0.pt' for s in SCENES) if not f.exists()]
+    if manque:
+        print(f"Modèles de test non préparés, fichiers absents de {source.relative_to(R)} : {', '.join(manque)}.\n"
+              "La page « Chambres en direct » marche sans eux, avec le modèle final, et n'affiche pas « Vrai test ».")
+        return
     import torch, etude_reglages as E
     from src.model.detector import FallDetector
     from torch.onnx._internal.torchscript_exporter import onnx_proto_utils
     onnx_proto_utils._add_onnxscript_fn = lambda proto, _: proto      # évite d'installer `onnx` : ce modèle n'a aucune fonction onnxscript, et l'écart est vérifié
-    source, dossier = R / 'data' / 'processed' / 'modeles_hors_scene', MODELES_TEST.with_suffix(''); dossier.mkdir(exist_ok=True); fiche = {}
+    dossier = MODELES_TEST.with_suffix(''); dossier.mkdir(exist_ok=True); fiche = {}
     x = torch.randn(4, 32, 17, 3)
     for s in SCENES:
         m = E.Reseau(E.BASE, 6); m.load_state_dict(torch.load(source / f'3.0_{s}_g0.pt', map_location='cpu', weights_only=True)); m.eval(); f = dossier / f'{s}.onnx'

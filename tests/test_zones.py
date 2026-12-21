@@ -47,6 +47,7 @@ def test_dessin_sur_une_analyse_corrige_cette_analyse():
 def test_autre_taille_ou_autre_vue():
     z = corps(LIT); assert adapter(z, (640, 480))[0]['polygone'][0] == [140, 240] and adapter(z, (640, 360)) is None
     assert adapter(z, None) is None and adapter(None, (320, 240)) is None and adapter(corps(), (320, 240)) is None
+    assert adapter(dict(z, surfaces=[dict(LIT, score=.1)]), (320, 240)) is None      # rien d'assez sûr : null dans l'API, pas une liste vide
 
 def test_plusieurs_personnes_chacune_sa_surface():
     """Le squelette d'une personne non montrée n'est pas gardé : sa description ne doit pas être recalculée avec celui d'une autre."""

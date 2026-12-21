@@ -33,12 +33,12 @@ def valider(surfaces):
 
 
 def adapter(zones, size):
-    """Zones d'une chambre {w, h, surfaces} -> surfaces à la taille de cette vidéo. None si rien n'est dessiné, si la taille est
+    """Zones d'une chambre {w, h, surfaces} -> surfaces à la taille de cette vidéo. None si rien n'est dessiné ou assez sûr (`MIN_SCORE`), si la taille est
     inconnue ou si les proportions diffèrent de plus de 2 % : ce n'est alors plus la même vue, et une position serait fausse."""
     if not zones or not zones['surfaces'] or size is None: return None
     fx, fy = size[0] / zones['w'], size[1] / zones['h']
     if abs(fx / fy - 1) > .02: return None
-    return [dict(s, polygone=[[round(x * fx, 1), round(y * fy, 1)] for x, y in s['polygone']]) for s in zones['surfaces']]
+    return [dict(s, polygone=[[round(x * fx, 1), round(y * fy, 1)] for x, y in s['polygone']]) for s in valider(zones['surfaces'])] or None
 
 
 def lire_scene(scene, size):

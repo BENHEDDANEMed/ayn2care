@@ -70,7 +70,11 @@ son SHA-256 est renvoyé par `/v1/model`.
   autre forme est refusé, l'ancien reste, et `/health` donne `modele_erreur`. `models/model.json`, facultatif, porte `nom` et
   `seuil` ; un budget de fausses alarmes déjà choisi passe avant ce seuil.
 - **Identifiants recollés (`src/suivi.py`)** : une personne perdue pendant sa chute puis retrouvée tout près garde son identifiant.
-  Pour les vidéos et le direct. Effet sur les vraies vidéos : **pas encore mesuré**.
+  Pour les vidéos et le direct. Effet mesuré sur 14 vidéos seulement (9 chutes difficiles, 5 sans chute), mesure de Mohamed du 21/12/2026 :
+  aucune alerte gagnée ni perdue, deux instants décalés de 0,2 et 0,3 s ; bassin vu sur bien plus d'images (Coffee_room_01,
+  vidéos 30 et 33 : de 0,63 et 0,45 à 0,99) ; moins de personnes comptées en trop sur 5 vidéos.
+- **Limite du direct** : les images sont replacées sur une grille de 15 images/s, avec interpolation. Le2i est à 12,5 images/s, et
+  l'entraînement ne fait pas cette interpolation. Un test compare le direct et l'envoi d'un fichier.
 - **Analyse en tâche de fond** : l'envoi répond tout de suite (202) ; l'interface interroge l'état.
 - **Non fait ici** : comptes et rôles, plusieurs caméras à la fois, caméra réseau (RTSP).
 

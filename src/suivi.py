@@ -4,7 +4,8 @@ la descente est alors coupée en deux et aucune moitié ne ressemble à une chut
 Règle : un identifiant nouveau, apparu au plus `TROU` images après la disparition d'une personne et à moins de `DISTANCE` longueurs
 de tronc de son dernier bassin, est cette même personne. Causal. `DISTANCE` vient de la géométrie : debout, le bassin est à 1,75 tronc
 du sol ; un corps qui bascule autour des pieds déplace donc son bassin de 1,75 x racine de 2, soit 2,5 troncs, plus 10 % de marge.
-L'effet sur les vraies vidéos reste à MESURER : aucun chiffre publié ne l'inclut (ils partent de squelettes déjà extraits)."""
+Effet mesuré sur 14 vidéos seulement (9 chutes difficiles, 5 sans chute), mesure de Mohamed du 21/12/2026 : aucune alerte gagnée ni perdue,
+deux instants décalés de 0,2 et 0,3 s, bassin vu sur bien plus d'images. Aucun chiffre publié ne l'inclut (squelettes déjà extraits)."""
 import numpy as np
 
 TROU, DISTANCE, MIN_CONF = 15, 2.75, 0.3

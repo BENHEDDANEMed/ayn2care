@@ -1,6 +1,7 @@
 """Lance toute l'application : API, interface, navigateur. Sous Windows : double-clic sur demarrer.cmd. Arrêt : Ctrl + C.
 
 - vérifie d'abord ce qui manque, et dit quelle commande le corrige ;
+- demande avant d'installer les modules de l'interface ;
 - réutilise une API ou une interface déjà ouvertes au lieu d'échouer sur un port occupé ;
 - relance l'API si elle s'arrête, ou quand le code de api/ ou src/ change (après une fusion, par exemple) ;
 - un nouveau models/model.onnx est pris en compte sans rien relancer (src/model/vivant.py).
@@ -61,7 +62,7 @@ def attendre(pret, processus, secondes):
 
 
 def arreter(p):
-    """Le processus et ses enfants (rechargement d'uvicorn, node lancé par npm), rien d'autre."""
+    """Le processus et ses enfants (rechargement d'uvicorn, par exemple), rien d'autre."""
     if p and p.poll() is None:
         if os.name == 'nt':
             subprocess.run(['taskkill', '/T', '/F', '/PID', str(p.pid)], capture_output=True)
@@ -88,28 +89,34 @@ def preparer():
     manque = [m for m in MODULES if importlib.util.find_spec(m) is None]
     if manque:
         sys.exit(f'Modules Python absents : {", ".join(manque)}\nLancer : "{sys.executable}" -m pip install -r requirements.txt -r api/requirements.txt')
-    npm = shutil.which('npm')
-    if not npm:
+    node, npm = shutil.which('node'), shutil.which('npm')
+    if not node or not npm:
         sys.exit('Node.js est absent : installer Node 22 (https://nodejs.org), puis relancer.')
     installe, voulu = UI / 'node_modules' / '.package-lock.json', UI / 'package-lock.json'
     if not installe.exists() or installe.stat().st_mtime < voulu.stat().st_mtime:
-        print("Installation des modules de l'interface…")
+        try:
+            accord = input("Modules de l'interface absents ou anciens. Les télécharger maintenant (npm ci, remplace ui/node_modules) ? [o/N] ")
+        except EOFError:                                        # lancé sans clavier : on n'installe rien
+            accord = ''
+        if accord.strip().lower() not in ('o', 'oui'):
+            sys.exit('Rien n\'a été installé. Lancer : cd ui, puis npm ci. Relancer ensuite demarrer.')
         if subprocess.run([npm, 'ci', '--no-audit', '--no-fund'], cwd=UI).returncode:
             sys.exit("npm ci a échoué : vérifier la connexion Internet, fermer l'interface si elle est ouverte, puis relancer.")
         installe.touch()
     subprocess.run([sys.executable, str(UI / 'demo' / 'scenarios.py')], cwd=RACINE)
     if not (RACINE / 'models' / 'model.onnx').exists():
         print('models/model.onnx absent : moteur de démonstration, signalé dans la page.')
-    return npm
+    return node
 
 
 def main():
-    npm, env = preparer(), dict(os.environ, PYTHONUTF8='1')
+    node, env = preparer(), dict(os.environ, PYTHONUTF8='1')
     if '--demo' in sys.argv:
         env['AYN2_DATA'] = str(RACINE / 'data' / 'api_demo')
     lancer_api = lambda: subprocess.Popen([sys.executable, '-m', 'uvicorn', 'api.main:app', '--host', '127.0.0.1', '--port', '8000',
                                            '--no-access-log'], cwd=RACINE, env=env)
-    lancer_ui = lambda: subprocess.Popen([npm, 'run', 'dev'], cwd=UI, env=env)
+    # sans `npm run` : il passe par cmd, qui coupe un chemin contenant « & »
+    lancer_ui = lambda: subprocess.Popen([node, str(UI / 'node_modules' / 'vite' / 'bin' / 'vite.js'), '--host', '127.0.0.1'], cwd=UI, env=env)
     api = ui = None
     try:
         if notre_api():
