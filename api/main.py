@@ -432,7 +432,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         for c in cameras:
             if not c.fini:
                 c.fini = True
-                enregistrer_seance(ids[c.chambre], c.seance)
+                c.conclure(enregistrer_seance(ids[c.chambre], c.seance))
 
     def arreter_surveillance():
         with verrou_chambres:

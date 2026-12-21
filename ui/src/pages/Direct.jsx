@@ -128,7 +128,7 @@ export default function Direct() {
         </div>
       ) : (
         <Carte className="carte grid min-h-64 place-content-center text-center text-gris vue:flex-1"><p>Démarrez pour suivre toutes les chambres.</p></Carte>)}
-      <p className="px-1 text-[0.86rem] text-gris">Simulation : chaque caméra rejoue une vraie personne filmée (UR Fall, Le2i).{chambres.length > 0 && chambres.every((c) => c.test) && " Vrai test : chaque vidéo est jugée par un modèle qui ne l'a jamais vue."}</p>
+      <p className="px-1 text-[0.86rem] text-gris">Simulation : chaque caméra rejoue une vraie personne filmée (UR Fall, Le2i).{chambres.length > 0 && chambres.every((c) => c.test) && " Vrai test : chaque vidéo est jugée par un modèle qui ne l'a jamais vue. La pièce, elle, peut lui être connue (Le2i)."}</p>
     </>
   );
 }

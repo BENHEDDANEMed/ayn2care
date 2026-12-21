@@ -4,7 +4,8 @@ Les caméras sont simulées : chaque chambre rejoue, à vitesse réelle, la vid�
 second regard sont ceux du direct (`Seance`) et ne connaissent pas la suite. Seule la pose est déjà extraite : sans carte graphique, ce
 poste ne peut la calculer que pour une caméra à la fois.
 
-Vrai test : si `models/modeles_test.json` accompagne le modèle en service, chaque vidéo est jugée par un modèle entraîné SANS sa scène."""
+Vrai test : si `models/modeles_test.json` accompagne le modèle en service, chaque vidéo est jugée par un modèle entraîné SANS sa scène.
+Limite (audit V2) : Coffee_room_01 et 02 sont la même pièce, Home_01 et 02 aussi. La vidéo est inconnue du modèle, pas toujours la pièce."""
 import json
 import pathlib
 import re
@@ -117,6 +118,8 @@ class Camera:
             if e['statut'] == 'confirme': self.alerte = e['raison']
             for p in self.vue['personnes'] if self.vue else []:
                 p.update(etat='alerte' if e['statut'] == 'confirme' else 'annule', raison=e['raison'])
+        for p in self.vue['personnes'] if self.vue else []:      # « descente » n'est qu'un signe du moment : sans suite, elle ne reste pas affichée
+            if p['etat'] == 'descente': p['etat'] = 'calme'
 
 
 def ouvrir(choix, detecteur, reglages, zones=lambda chambre: None, source=SOURCE, videos=VIDEOS, decalage=DECALAGE_S):

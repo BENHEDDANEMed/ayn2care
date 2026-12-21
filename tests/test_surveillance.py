@@ -59,6 +59,11 @@ def test_meme_resultat_quand_le_poste_est_lent(source):
     assert alertes(.04) == alertes(.7) != []
 
 
+def test_descente_sans_suite_effacee_a_la_fin(source):
+    cam = S.ouvrir(V[:1], DetecteurDemo(), Reglages())[0]; cam.vue = dict(personnes=[dict(etat='descente', raison=None), dict(etat='alerte', raison='au sol, immobile')])
+    cam.conclure([]); assert [p['etat'] for p in cam.vue['personnes']] == ['calme', 'alerte']      # une alerte, elle, ne s'efface jamais
+
+
 def test_api_suit_puis_enregistre_chaque_chambre(source):
     with TestClient(create_app(pathlib.Path(tempfile.mkdtemp()), detecteur=DetecteurDemo())) as c:
         assert c.get('/v1/surveillance').json() == dict(active=False, chambres=[])

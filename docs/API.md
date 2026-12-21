@@ -59,7 +59,7 @@ son SHA-256 est renvoyé par `/v1/model`.
   fait après coup ne recalcule que les événements de cette personne.
 - **Surveillance (`src/surveillance.py`)** : une caméra simulée par chambre, vraie personne filmée (Le2i, UR Fall) rejouée à vitesse réelle, pose déjà
   extraite. Le serveur détecte et alerte même si aucune page n'est ouverte. Toutes les images sont lues dans l'ordre, même si le poste
-  est chargé. **Vrai test** : avec `models/modeles_test.json`, chaque vidéo est jugée par un modèle entraîné sans sa scène (`test` vaut vrai) ;
+  est chargé. **Vrai test** : avec `models/modeles_test.json`, chaque vidéo est jugée par un modèle entraîné sans sa scène (`test` vaut vrai ; dans Le2i, deux scènes partagent la même pièce : la vidéo est inconnue du modèle, pas toujours la pièce) ;
   si le modèle en service change, ces modèles de test ne sont plus utilisés tant que les nouveaux ne sont pas fournis.
 - **Direct (`src/direct.py`)** : même modèle, mêmes fenêtres et même second regard que pour un fichier ; un test vérifie que les deux
   donnent le même verdict. `etat` : `calme`, `descente` (signe géométrique immédiat, jamais une alerte), `verification`,
