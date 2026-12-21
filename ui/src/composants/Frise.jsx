@@ -44,12 +44,12 @@ export default function Frise({ chrono, seuil, reperes, t, pas, aller }) {
   const decides = chrono.evenements.filter((e) => e.t_alerte_s <= t + 1e-6);
   const connus = etiquettes.filter((r) => r.connu <= t + 1e-6);
   return (
-    <div ref={ref} className="relative mt-3 select-none">
+    <div ref={ref} className="relative mt-3 select-none vue:mt-2">
       <div className="relative" style={{ height: `${lignes * 1.35}rem` }}>
         {connus.map((r) => (
           <span key={`${r.type}${r.id}`} className={`absolute text-[0.86rem] leading-tight font-bold whitespace-nowrap ${MOTS[r.type] ?? ""}`} style={{ left: r.x, top: `${r.ligne * 1.35}rem` }}>{r.texte} {secondes(r.t)}</span>))}
       </div>
-      <div className="frise relative h-20 rounded-lg bg-piste">
+      <div className="frise relative h-20 rounded-lg vue:h-16 bg-piste">
         {decides.map((e) => (
           // une descente d'une seule fenêtre reste visible
           <span key={e.id} className={`absolute inset-y-0 ${e.statut === "annule" ? "bg-lavande-pale" : "bg-corail-pale"}`} style={{ left: x(e.debut_s), width: `max(4px, calc(${x(e.fin_s)} - ${x(e.debut_s)}))` }} />))}

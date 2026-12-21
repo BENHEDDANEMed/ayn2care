@@ -43,18 +43,18 @@ export default function Etapes({ donnees, chrono, seuil, t }) {
           const n = i + 1;
           return (
             <li key={x.titre} className="relative">
-              {i > 0 && <span className={`absolute top-[1.35rem] right-1/2 left-[-50%] h-[3px] ${n <= active ? "bg-sapin" : "bg-ligne"}`} aria-hidden />}
+              {i > 0 && <span className={`absolute top-[1.35rem] bas:top-[1.1rem] right-1/2 left-[-50%] h-[3px] ${n <= active ? "bg-sapin" : "bg-ligne"}`} aria-hidden />}
               <button type="button" onClick={() => setChoix(n)} aria-expanded={ouverte === n} aria-controls="etape-ouverte" aria-label={`Étape ${n} : ${x.titre}`}
-                className="relative z-10 flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-center">
-                <span className={`grid size-8 place-items-center rounded-full font-bold ring-4 ring-white ${n === active ? "bg-citron outline-2 outline-sapin" : n < active ? "bg-sapin text-white" : "bg-ligne"}`}>{n}</span>
-                <b className={`leading-tight max-sm:sr-only ${ouverte === n ? "underline decoration-2 underline-offset-4" : ""}`}>{x.titre}</b>
-                {n === active && <span className="puce max-sm:sr-only">en cours</span>}
+                className="relative z-10 flex w-full flex-col items-center gap-1.5 rounded-xl px-1 py-1.5 text-center bas:gap-1 bas:py-1">
+                <span className={`grid size-8 place-items-center rounded-full font-bold ring-4 bas:size-7 ring-white ${n === active ? "bg-citron outline-2 outline-sapin" : n < active ? "bg-sapin text-white" : "bg-ligne"}`}>{n}</span>
+                <b className={`leading-tight max-sm:sr-only vue:text-[0.88rem] ${ouverte === n ? "underline decoration-2 underline-offset-4" : ""}`}>{x.titre}</b>
+                {n === active && <span className="puce max-sm:sr-only vue:sr-only">en cours</span>}
               </button>
             </li>);
         })}
       </ol>
-      <div id="etape-ouverte" className="mt-3 grid gap-x-8 gap-y-3 rounded-2xl bg-piste p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <div><p className="text-[0.88rem] text-gris">Étape {ouverte} · {e.titre}</p><p className="text-[1.35rem] leading-tight font-bold tracking-tight">{e.valeur}</p><p className="mt-1 text-[0.88rem] text-gris">{e.outil}</p><p className="mt-3"><b>Pourquoi ?</b> {e.pourquoi}</p></div>
+      <div id="etape-ouverte" className="mt-3 grid gap-x-8 gap-y-3 rounded-2xl bg-piste p-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] vue:mt-1.5 vue:grid-cols-2 vue:gap-x-5 bas:leading-snug vue:p-3 vue:text-[0.92rem] bas:mt-1 bas:px-3 bas:py-2 bas:text-[0.88rem]">
+        <div><p className="text-[0.88rem] text-gris">Étape {ouverte} · {e.titre}</p><p className="text-[1.35rem] leading-tight font-bold bas:text-[1.15rem] tracking-tight">{e.valeur}</p><p className="mt-1 text-[0.88rem] text-gris bas:sr-only">{e.outil}</p><p className="mt-3 vue:mt-1.5 bas:mt-1"><b>Pourquoi ?</b> {e.pourquoi}</p></div>
         <div className="self-center">{e.corps}</div>
       </div>
     </>

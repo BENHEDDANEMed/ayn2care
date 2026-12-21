@@ -5,6 +5,9 @@
 @custom-variant vue (@media (min-width: 1024px) and (min-height: 600px));
 /* Le contraire (`pile:`), à déclarer aussi : Tailwind ne sait pas inverser une condition double. */
 @custom-variant pile (@media not all and (min-width: 1024px) and (min-height: 600px));
+/* Fenêtre basse (`bas:`) : un portable, une fois retirés les onglets et la barre d'adresse du navigateur. S'ajoute à `vue:`.
+   Le texte grandit avec la fenêtre : une fenêtre plus large que 16:9 est donc « basse » elle aussi. Avec `or`, pas une virgule : Tailwind ne garderait que la première condition. */
+@custom-variant bas (@media (min-width: 1024px) and (min-height: 600px) and ((max-height: 768px) or (min-aspect-ratio: 179/100)));
 
 /* Police embarquée (Plus Jakarta Sans, licence OFL) : rien n'est chargé depuis Internet. */
 @font-face { font-family: "Plus Jakarta Sans"; font-weight: 200 800; font-display: swap;

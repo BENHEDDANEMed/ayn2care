@@ -41,11 +41,14 @@ function Contenu({ id, a, chrono: brut }) {
     <>
       {a.complete_s > 0 && <Panne>Clip très court ({secondes(a.duree_s)}) : le modèle attend 3 s, le début a été complété. Résultat à vérifier.</Panne>}
       {a.couverture_squelette < COUVERTURE_FAIBLE && <Panne>La personne a été peu visible ({pourcent(a.couverture_squelette)} des images), résultat à vérifier.</Panne>}
-      <div className="grid shrink-0 grid-cols-[minmax(0,1fr)] gap-4 vue:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] vue:gap-3">
+      {/* vue unique : la vidéo (4:3) remplit sa colonne, tout le reste tient à côté. Trop basse, la page défile plutôt que d'écraser la vidéo. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 vue:min-h-[38rem] bas:min-h-[31rem] vue:flex-1 vue:grid-cols-[minmax(0,46fr)_minmax(0,54fr)] vue:grid-rows-[minmax(0,1fr)] vue:gap-3">
         <Lecteur key={id} id={id} chrono={chrono} seuil={seuil} onInstant={setT} onDonnees={setDonnees} />
-        <Verdict a={a} chrono={chrono} seuil={seuil} evenements={vivants} />
+        <div className="min-w-0 pile:contents vue:flex vue:min-h-0 vue:flex-col vue:gap-3">
+          <Verdict a={a} chrono={chrono} seuil={seuil} evenements={vivants} />
+          <Onglets a={a} chrono={chrono} donnees={donnees} seuil={seuil} t={t} />
+        </div>
       </div>
-      <Onglets a={a} chrono={chrono} donnees={donnees} seuil={seuil} t={t} />
     </>
   );
 }

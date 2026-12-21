@@ -64,7 +64,7 @@ function Scene({ donnees, chrono, etat, t, raison, children }) {
   const [mot, teinte] = ETATS[etat.etat];
   const action = etat.etat === "calme" ? CLASSES[actionA(chrono.courbe, t)] : mot;
   return (
-    <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-nuit pile:aspect-[4/3] vue:h-[28rem]">
+    <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-nuit pile:aspect-[4/3] vue:flex-1">
       {children}
       <svg viewBox={boite.join(" ")} className="absolute inset-0 size-full" role="img" aria-label={perdu ? "Squelette perdu" : `Squelette de la personne à ${secondes(t)}`}>
         {parProfondeur(chrono.zones ?? []).map((s) => <Zone key={s.i} s={s} unite={largeur / 100} />)}
@@ -175,7 +175,7 @@ export default function Lecteur({ id, chrono, seuil, onInstant, onDonnees }) {
     return () => { actif = false; };
   }, [id, onDonnees]);
   return (
-    <Carte index={3} className="carte flex min-w-0 flex-col vue:min-h-[28rem]">
+    <Carte index={3} className="carte flex min-w-0 flex-col vue:min-h-0 vue:!p-3">
       {donnees?.points?.length ? <Commandes id={id} donnees={donnees} chrono={chrono} seuil={seuil} onInstant={onInstant} />
         : <p className="text-gris">{erreur ? `Relecture impossible : ${erreur}` : donnees ? "Aucune image à revoir." : "Chargement du squelette…"}</p>}
     </Carte>
