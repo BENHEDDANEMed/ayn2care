@@ -1,6 +1,6 @@
 # Contrat d'interface A <-> B
 
-Version 2, alignée sur le code de `feat/a-entrainement-inference` (modèle A7). Seule référence :
+Version 3, alignée sur le code de `main` (modèle A7 : GRU + vitesse, 3 graines). Seule référence :
 toute modification passe par une pull request relue par l'autre membre.
 
 ## 1. Chaîne complète
@@ -83,16 +83,22 @@ Un événement contient `debut_s`, `fin_s`, `t_alerte_s`, `confiance`, `statut` 
 
 - Scores pris sur les prédictions hors-pli, jamais sur le modèle final : il a vu toutes les vidéos.
 - Rappel calculé sur **toutes les chutes datées (118)**. Une chute sans fenêtre `chute` compte comme ratée.
-  Les scripts de A comptent les 110 chutes qui ont une fenêtre `chute` : environ 95 % ± 2 à 0,5, soit environ 89 % sur 118 (6 clips UR Fall de moins de 3 s, 2 vidéos Le2i à pose trop faible). Les 8 chutes d'UR Fall non datées sont signalées à part.
+  Les notebooks de A (A6b, A7) comptent seulement les 110 chutes qui ont une fenêtre `chute` : ne pas citer leurs 95 %.
+  Chiffres à citer : `RESULTATS_B.md` et `B3_erreurs.md` (application : 90,1 % sur 118, clips courts complétés).
+  Les 8 chutes d'UR Fall non datées sont signalées à part ; leurs dates officielles existent (`UR_dates_officielles.md`).
+- Instant d'une chute d'UR Fall : jugé par rapport à l'arrivée au sol, seule date vraiment annotée (`scripts/ur_erreur_sol.py`).
 - Seuil et règles de `decider` choisis sur les autres scènes que celle évaluée.
-- Fausses alarmes : donner le taux par heure **et** le nombre de vidéos touchées (0,55 h de vidéo au total).
+- Intervalles à 95 % : tirer les **vidéos** au hasard (`intervalle`, `src/evaluation/evaluate.py`), pas les fenêtres ; le « ± » entre graines ne suffit pas.
+- Fausses alarmes : donner le taux par heure **et** le nombre de vidéos touchées (environ 0,5 h de vidéo au total : le taux par heure est fragile).
 
-## 9. À livrer par A pour débloquer B
+## 9. Livré par A à B
 
-| Fichier | Sert à |
-|---|---|
-| `models/model.onnx` et son SHA-256 | Chaîne complète, API |
-| `data/processed/skeletons/*.npz` | B2, B3 |
-| `events.csv` et `windows.npz` | B1 |
-| `oof_seeds_nano_vit.npz` | B1, B2, B3 |
-| `requirements.txt`, notebooks avec leurs sorties | Reproductibilité |
+Tout est livré. Fichiers lourds hors git, partagés à part.
+
+| Fichier | Sert à | État |
+|---|---|---|
+| `models/model.onnx` et son SHA-256 | Chaîne complète, API | livré |
+| `data/processed/skeletons/*.npz` | B2, B3 | livré |
+| `events.csv` et `windows.npz` | B1 | livré |
+| `oof_seeds_nano_vit.npz` | B1, B2, B3 | livré |
+| `requirements.txt`, notebooks avec leurs sorties | Reproductibilité | livré (A4b, A6b, A7 avec sorties) |

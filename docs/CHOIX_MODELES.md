@@ -4,13 +4,13 @@
 
 | Modèle | Rôle | Pourquoi |
 |---|---|---|
-| Transformer temporel (2 couches, d=64) | Modèle principal | Relie l'avant, le pendant et l'après de la descente sur toute la fenêtre. |
-| GRU bidirectionnel (2 couches) | Référence | Modèle séquentiel classique et léger, pour mesurer ce que l'attention apporte. |
+| Transformer temporel (2 couches, d=64) | Prévu comme modèle principal, **non retenu** | Relie l'avant, le pendant et l'après de la descente sur toute la fenêtre. |
+| GRU bidirectionnel (2 couches) | Prévu comme référence, **retenu** avec la vitesse des points | Modèle séquentiel classique et léger. Meilleur rappel mesuré (tableau ci-dessous). |
 | ST-GCN | Non fait | Perspective : coût de mise en place élevé pour un jeu de données de cette taille. |
 
-**Protocole** : même découpage, même augmentation (miroir gauche/droite, échelle ±10 %, bruit léger), même perte (entropie croisée pondérée par racine de l'inverse de la fréquence), 3 graines par modèle, sélection sur la validation uniquement, test une seule fois sur la scène Home_02 de Le2i.
+**Protocole** : même découpage, même augmentation (miroir gauche/droite, échelle ±10 %, bruit léger), même perte (entropie croisée pondérée par racine de l'inverse de la fréquence), 3 graines par modèle. Validation croisée « une scène laissée de côté » (5 plis : Coffee_room_01, Coffee_room_02, Home_01, Home_02, UR Fall) : chaque scène sert une fois de test ; l'époque est choisie sur 20 % des vidéos restantes. Il n'y a pas de jeu de test indépendant en plus.
 
-**Limites à écrire dans le rapport** : 197 vidéos, fenêtres chevauchantes (83 %), UP-Fall indisponible, test entre bases dans un seul sens (Le2i → UR Fall, voir `B4_test_inter_scenes.md`), début/fin de chute d'UR Fall estimés d'après la descente du bassin, une étiquette par vidéo pour les activités.
+**Limites à écrire dans le rapport** : 197 vidéos, fenêtres chevauchantes (83 %), UP-Fall indisponible, test entre bases dans un seul sens (Le2i → UR Fall, voir `B4_test_inter_scenes.md`), modèle entraîné avec les dates d'UR Fall estimées d'après la descente du bassin (dates officielles disponibles depuis, voir `UR_dates_officielles.md`), une étiquette par vidéo pour les activités, squelette souvent perdu pendant la chute (suivi et détection, voir `TACHES_A.md` tâche 1).
 
 ## Résultats de la validation croisée (5 scènes, 3 graines, moyenne ± écart-type)
 | Variante | AUC | Rappel à 0,5 | Fausses alarmes/h à 0,5 |
@@ -25,7 +25,15 @@
 - **Vitesse des points** : gain net d'AUC pour les deux architectures ; le GRU gagne ≈ 6 points de rappel à fausses alarmes comparables. Retenu.
 - Le choix de l'architecture a été fait sur cette même validation croisée (optimisme possible). Seules 2 graines sur 3 dépassent 95 % de rappel pour le GRU + vitesse.
 
-**Attention au rappel :** il porte sur les 110 chutes qui ont au moins une fenêtre `chute`, sur 118 datées (6 clips UR Fall de moins de 3 s et 2 vidéos Le2i à pose trop faible). Sur 118, le modèle retenu est à environ 89 %.
+**Attention au rappel :** ce tableau compte les 110 chutes qui ont au moins une fenêtre `chute`, sur 118 datées (6 clips UR Fall de moins de 3 s et 2 vidéos Le2i à pose trop faible). Chiffres à citer, sur les 118 avec les règles de `src/evaluation/evaluate.py` :
+
+| GRU + vitesse, seuil 0,5 | Rappel sur 118 | Source |
+|---|---|---|
+| Modèle seul | 87,9 % | `RESULTATS_B.md` §1 |
+| Application (second regard) | 85,0 % | `RESULTATS_B.md` §2 |
+| Application, clips courts complétés | 90,1 % | `B3_erreurs.md` §2 |
+
+**Ce que la suite a montré** : le GRU n'est pas prouvé meilleur qu'une régression logistique sur 55 grandeurs simples, ni que le Transformer (intervalles par vidéo, `RESULTATS_B.md` §5). L'étude des réglages (`ETUDE_REGLAGES.md`) ne trouve rien de mieux que les réglages actuels : ils sont gardés, fenêtres de 3 s comprises.
 
 ## Pose locale sur CPU : vitesse et fidélité (A4/A7)
 Mesure sur une seule vidéo Le2i (`Coffee_room_01/video (1).avi`, 320×240, 25 img/s, chute des images 48 à 80), CPU 12 cœurs, modèle nano `yolo26n-pose`, ByteTrack, 15 img/s cibles (une image sur deux). Script : `scripts/bench_pose.py`. Une seule exécution : les temps varient avec la charge de la machine.
