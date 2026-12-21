@@ -5,7 +5,7 @@ import App from "./App.jsx";
 import CarteAlerte from "./composants/CarteAlerte.jsx";
 import { FournisseurDonnees } from "./donnees.jsx";
 import { actionA, boite, borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
-import { situation } from "./pages/Direct.jsx";
+import { FILTRES, situation } from "./pages/Direct.jsx";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
 import { duree, erreurAnalyse, lieu, parUrgence, phrase, position, secondes, troisReponses } from "./textes.js";
 
@@ -252,7 +252,10 @@ describe("Direct", () => {
     expect(situation({ pret: true, personnes: [p("calme"), p("alerte", "au sol, immobile")] })).toEqual(["alerte", "Chute détectée", "La personne est au sol et ne bouge plus."]);
     expect(situation({ pret: true, personnes: [p("calme"), p("descente")] })[1]).toBe("Descente rapide");
     expect(situation({ pret: false, personnes: [p("calme")] })[1]).toMatch(/3 secondes/);
-    expect(situation({ pret: true, personnes: [] })[1]).toBe("Personne dans l'image");
+    expect(situation({ pret: true, personnes: [] })[1]).toBe("Aucune personne repérée");
+    expect(situation({ pret: true, personnes: [], alerte: "au sol, immobile" })[1]).toBe("Chute détectée");
+    const mur = [{ personnes: [], alerte: "x" }, { personnes: [], mouvement: true }, { personnes: [] }];
+    expect(Object.values(FILTRES).map((f) => mur.filter(f).length)).toEqual([3, 1, 1]);
   });
   it("dessine un cadre autour des points visibles seulement", () => {
     expect(boite([[0, 0], null, [100, 0], [100, 50], [0, 50]])).toEqual([-8, -8, 116, 66]);

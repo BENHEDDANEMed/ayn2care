@@ -93,6 +93,10 @@ class Qualification(BaseModel):
     commentaire: Optional[str] = Field(None, max_length=500)
 
 
+class Chambres(BaseModel):
+    videos: list[str] = Field(default_factory=list, max_length=12)
+
+
 class Direct(BaseModel):
     chambre: Optional[str] = Field(None, max_length=80)
     titre: Optional[str] = Field(None, max_length=80)
@@ -403,9 +407,11 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
             for e in nouveaux:
                 store.ajouter_evenement(d, e, horloge())
             store.cloturer(d, res)
+            return nouveaux
         except Exception as ex:
             journal.exception('direct %s', d)
             store.echec(d, f'séance non enregistrée ({type(ex).__name__})')
+        return []
 
     def suivre_chambres(cameras, ids, arret):
         """Toutes les chambres avancent sur la même horloge ; une alerte est enregistrée dès qu'elle est décidée."""
@@ -421,7 +427,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     journal.exception('chambre %s', c.chambre)
                     c.fini = True
                 if c.fini:
-                    enregistrer_seance(ids[c.chambre], c.seance)
+                    c.conclure(enregistrer_seance(ids[c.chambre], c.seance))
             arret.wait(.04)
         for c in cameras:
             if not c.fini:
@@ -435,13 +441,13 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                 chambres['fil'].join(10)
 
     @app.post('/v1/surveillance', status_code=201)
-    def demarrer_surveillance():
-        """Une vraie personne filmée par chambre, rejouée à vitesse réelle. Relancer recommence depuis le début."""
+    def demarrer_surveillance(corps: Chambres = Chambres()):
+        """Une vidéo par chambre (`videos` : identifiants, 12 au plus), rejouée à vitesse réelle. Relancer recommence depuis le début."""
         from src.surveillance import ouvrir
         arreter_surveillance()
         with verrou_chambres:
             try:
-                cameras = ouvrir(en_service(), reglages(), store.zones)
+                cameras = ouvrir(corps.videos, en_service(), reglages(), store.zones)
             except FileNotFoundError as ex:
                 raise HTTPException(503, 'enregistrements absents de ce poste (data/processed/skeletons)') from ex
             ids = {c.chambre: uuid.uuid4().hex[:12] for c in cameras}
@@ -456,8 +462,23 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
     @app.get('/v1/surveillance')
     def etat_surveillance():
         return dict(active=any(not c.fini for c in chambres['cameras']),
-                    chambres=[dict(chambre=c.chambre, analysis_id=chambres['ids'][c.chambre], fini=c.fini, **(c.vue or dict(t=0, size=None, pret=False, personnes=[])))
+                    chambres=[dict(chambre=c.chambre, analysis_id=chambres['ids'][c.chambre], fini=c.fini, video=c.video, image=c.image, test=c.test, mouvement=c.mouvement, alerte=c.alerte, **(c.vue or dict(t=0, size=None, pret=False, personnes=[])))
                               for c in chambres['cameras']])
+
+    @app.get('/v1/videos')
+    def videos():
+        """Vidéos que l'on peut choisir pour une chambre ; `image` : la vidéo filmée est sur ce poste, sinon le squelette seul."""
+        from src.surveillance import catalogue, par_defaut
+        liste = catalogue()
+        return dict(videos=liste, defaut=par_defaut(liste))
+
+    @app.get('/v1/videos/{video}')
+    def video(video: str):
+        from src.surveillance import VIDEOS as dossier_videos
+        from src.surveillance import catalogue
+        if not any(v['id'] == video and v['image'] for v in catalogue()):      # liste fermée : aucun chemin ne vient de l'utilisateur
+            raise HTTPException(404, 'vidéo absente de ce poste')
+        return FileResponse(dossier_videos / f'{video}.mp4', media_type='video/mp4')
 
     @app.post('/v1/surveillance/fin')
     def finir_surveillance():

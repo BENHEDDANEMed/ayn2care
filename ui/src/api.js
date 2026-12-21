@@ -64,7 +64,9 @@ export const dessinerZones = (chambre, corps) => appeler(`/v1/zones?chambre=${en
 
 // --- caméras des chambres : le serveur les suit, la page ne fait que les montrer ---
 export const surveillance = () => appeler("/v1/surveillance");
-export const demarrerSurveillance = () => appeler("/v1/surveillance", { method: "POST" }, 60000);
+export const demarrerSurveillance = (videos) => appeler("/v1/surveillance", enJson({ videos }), 60000);
+export const listeVideos = () => appeler("/v1/videos");
+export const imageVideo = (id) => telecharger(`/v1/videos/${id}`);
 export const arreterSurveillance = () => appeler("/v1/surveillance/fin", { method: "POST" }, 20000);
 
 /** Un AVI que le navigateur ne lit pas -> MP4. Le serveur efface les deux fichiers. */

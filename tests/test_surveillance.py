@@ -10,16 +10,35 @@ from src.decision.decider import Reglages
 from src.pipeline import DetecteurDemo
 
 
+V = ['le2i_Home_01_video_1_', 'le2i_Home_01_video_2_', 'le2i_Home_02_video_3_', 'le2i_Home_02_video_4_', 'ur_x_cam0_rgb_fall_07_cam0_rgb']
+
+
 @pytest.fixture
 def source(monkeypatch):
-    d = pathlib.Path(tempfile.mkdtemp())
-    for f, cle in zip(S.CHAMBRES.values(), ('glissade', 'chute', 'glissade', 'pose_perdue')): (d / f'{f}.npz').write_bytes(fichier_npz(cle))
-    monkeypatch.setattr(S.ouvrir, '__defaults__', (S.ouvrir.__defaults__[0], d))
+    d = pathlib.Path(tempfile.mkdtemp()) / 'skeletons'; d.mkdir(); (d.parent / 'events.csv').write_text('video_id,start\n' + V[1] + ',3\n', 'utf-8')
+    for v, cle in zip(V, ('glissade', 'chute', 'glissade', 'pose_perdue', 'chute')): (d / f'{v}.npz').write_bytes(fichier_npz(cle))
+    videos = d.parent / 'videos'; videos.mkdir(); (videos / f'{V[4]}.mp4').write_bytes(b'mp4'); monkeypatch.setattr(S, 'VIDEOS', videos)
+    monkeypatch.setattr(S.ouvrir, '__defaults__', (S.ouvrir.__defaults__[0], d, videos, 0.)); monkeypatch.setattr(S.catalogue, '__defaults__', (d, videos))
     return d
 
 
+def test_catalogue_et_choix(source):
+    c = S.catalogue(); assert c[0] == dict(id=V[4], nom='UR Fall, chute 7', chute=True, image=True) and len(c) == 5
+    assert {v['id'] for v in c if v['chute']} == {V[1], V[4]} and S.par_defaut(c)[0] == V[4] and S.scene(V[0]) == 'Home_01' and S.scene(V[4]) == 'ur'
+    with pytest.raises(FileNotFoundError): S.ouvrir(['../secret'], DetecteurDemo(), Reglages())
+
+
+def test_modele_de_test_seulement_avec_son_modele_final(source, tmp_path):
+    import hashlib, json, types
+    from src.model.detector import MODEL_PATH
+    if not pathlib.Path(MODEL_PATH).exists(): pytest.skip('model.onnx absent')
+    f = tmp_path / 'modeles_test.json'; (tmp_path / 'modeles_test').mkdir(); b = pathlib.Path(MODEL_PATH).read_bytes(); (tmp_path / 'modeles_test' / 'ur.onnx').write_bytes(b)
+    f.write_text(json.dumps(dict(final_sha256='abc', modeles=dict(ur=dict(sha256=hashlib.sha256(b).hexdigest())))), 'utf-8'); final, autre = (types.SimpleNamespace(sha256=x) for x in ('abc', 'def'))
+    assert S.detecteur_de_test(V[4], final, f)[1] and S.detecteur_de_test(V[4], autre, f) == (autre, False) and S.detecteur_de_test(V[0], final, f) == (final, False)
+
+
 def test_alerte_au_bon_moment_dans_la_bonne_chambre(source):
-    cam = {c.chambre: c for c in S.ouvrir(DetecteurDemo(), Reglages())}['102']; quand = []
+    cam = S.ouvrir(V[:2], DetecteurDemo(), Reglages())[1]; quand = []; assert cam.chambre == '102'
     for k in range(400):
         quand += [(k / 25, e) for e in cam.avancer(k / 25)]
     t, e = quand[0]
@@ -29,7 +48,7 @@ def test_alerte_au_bon_moment_dans_la_bonne_chambre(source):
 
 def test_meme_resultat_quand_le_poste_est_lent(source):
     def alertes(pas):
-        cam = {c.chambre: c for c in S.ouvrir(DetecteurDemo(), Reglages())}['102']; k, out = 0, []
+        cam = S.ouvrir(V[1:2], DetecteurDemo(), Reglages())[0]; k, out = 0, []
         while not cam.fini: out += [(e['statut'], e['debut_s'], e['t_alerte_s']) for e in cam.avancer(k * pas)]; k += 1
         return out
     assert alertes(.04) == alertes(.7) != []
@@ -38,10 +57,11 @@ def test_meme_resultat_quand_le_poste_est_lent(source):
 def test_api_suit_puis_enregistre_chaque_chambre(source):
     with TestClient(create_app(pathlib.Path(tempfile.mkdtemp()), detecteur=DetecteurDemo())) as c:
         assert c.get('/v1/surveillance').json() == dict(active=False, chambres=[])
-        r = c.post('/v1/surveillance'); assert r.status_code == 201 and [x['chambre'] for x in r.json()['chambres']] == list(S.CHAMBRES)
+        r = c.post('/v1/surveillance', json=dict(videos=V[:4])); assert r.status_code == 201 and [x['chambre'] for x in r.json()['chambres']] == ['101', '102', '103', '104']
+        assert c.get('/v1/videos').json()['defaut'][0] == V[4] and c.get(f'/v1/videos/{V[4]}').content == b'mp4' and c.get(f'/v1/videos/{V[0]}').status_code == 404
         time.sleep(1); v = c.get('/v1/surveillance').json(); assert v['active'] and all(x['t'] > .3 and x['personnes'] for x in v['chambres'])
         assert not c.post('/v1/surveillance/fin').json()['active']
-        a = c.get('/v1/analyses').json(); assert len(a) == 4 and all(x['etat'] == 'termine' for x in a) and {x['chambre'] for x in a} == set(S.CHAMBRES)
+        a = c.get('/v1/analyses').json(); assert len(a) == 4 and all(x['etat'] == 'termine' for x in a) and {x['chambre'] for x in a} == {'101', '102', '103', '104'}
 
 
 def test_enregistrements_absents(source):
