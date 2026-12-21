@@ -14,6 +14,7 @@ Lancer : uvicorn api.main:app --port 8000      puis ouvrir http://localhost:8000
 | POST    | /v1/events/{id}/feedback       | Vraie chute / fausse alarme / autre |
 | GET     | /v1/settings                   | Réglages en vigueur |
 | PUT     | /v1/settings/alarm-budget      | Budget de fausses alarmes -> seuil |
+| GET,PUT | /v1/zones?chambre=             | Lit, sol... dessinés pour une chambre |
 | WS      | /v1/ws/alerts                  | Flux : alerte, escalade, accusé |
 | GET     | /health, /v1/model             | Santé ; version et empreinte du modèle |
 
@@ -35,14 +36,15 @@ from typing import Literal, Optional
 from urllib.parse import urlsplit
 
 import numpy as np
-from fastapi import BackgroundTasks, FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import BackgroundTasks, Depends, FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, FiniteFloat, model_validator
 
 from api.store import Store
 from src.decision.decider import Reglages
+from src.decision.surface import adapter, relation
 from src.pipeline import CLASSES, analyser, analyser_squelette, charger_detecteur
 
 RACINE = pathlib.Path(__file__).resolve().parents[1]
@@ -81,6 +83,25 @@ class Qualification(BaseModel):
 
 class Budget(BaseModel):
     fausses_alarmes_par_jour: float = Field(gt=0, le=100, description='Par caméra et par jour')
+
+
+class Surface(BaseModel):
+    classe: Literal['lit', 'canape', 'chaise', 'fauteuil_roulant', 'sol']
+    polygone: list[tuple[FiniteFloat, FiniteFloat]] = Field(min_length=3, max_length=20)
+
+
+class Zones(BaseModel):
+    """Format `scene.json` (docs/EVALUATION_V2.md §4) : polygones en pixels d'une image w x h."""
+    w: int = Field(gt=0, le=10000)
+    h: int = Field(gt=0, le=10000)
+    surfaces: list[Surface] = Field(max_length=12)
+    analyse_id: Optional[str] = Field(None, description='Analyse sur laquelle on a dessiné : sa description est recalculée')
+
+    @model_validator(mode='after')
+    def dans_l_image(self):
+        if any(not (0 <= x <= self.w and 0 <= y <= self.h) for s in self.surfaces for x, y in s.polygone):
+            raise ValueError("un point est hors de l'image")
+        return self
 
 
 def seuil_pour_budget(budget_jour, table):
@@ -169,7 +190,8 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     debut_s=e['debut_s'], fin_s=e['fin_s'], t_alerte_s=e['t_alerte_s'], confiance=e['confiance'],
                     alerte=etat_alerte(e), alerte_le=e['alerte_le'], ack_le=e['ack_le'], ack_par=e['ack_par'],
                     escalade_le=e['escalade_le'], verdict_soignant=e['verdict_soignant'], commentaire=e['commentaire'],
-                    chambre=e['chambre'], titre=e['titre'])
+                    chambre=e['chambre'], titre=e['titre'],
+                    surface=json.loads(e['surface']) if e['surface'] else None)
 
     def trouver(id_):
         a = store.analyse(id_)
@@ -181,8 +203,10 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         """Tourne après la réponse (BackgroundTasks). Le fichier reçu est effacé quoi qu'il arrive."""
         try:
             R = reglages()                                       # lu une fois : c'est ce seuil qui a servi, même s'il change ensuite
+            chambre = store.analyse(id_)['chambre']
+            zones = store.zones(chambre) if chambre else None
             if est_video:
-                res, brut = analyser(chemin, tracker, det, R)
+                res, brut = analyser(chemin, tracker, det, R, zones)
                 np.savez_compressed(dossier / 'squelettes' / f'{id_}.npz', sk=brut['sk'], idx=brut['idx'],
                                     fps=brut['fps'], size=brut['size'])
             else:
@@ -191,7 +215,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                     size = tuple(int(v) for v in z['size']) if 'size' in z.files else None
                 if sk.ndim != 3 or sk.shape[1:] != (17, 3) or not fps > 0:
                     raise SqueletteInvalide(f'squelette attendu (N, 17, 3) avec fps > 0, reçu {sk.shape} à {fps} img/s')
-                res = analyser_squelette(sk, fps, size, det, R)
+                res = analyser_squelette(sk, fps, size, det, R, zones)
                 os.replace(chemin, dossier / 'squelettes' / f'{id_}.npz')
             res['seuil_analyse'] = R.seuil
             store.terminer(id_, res, horloge())
@@ -255,6 +279,7 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
         r = a['resultat']
         return dict(analysis_id=id_, duree_s=r['duree_s'], fps=r['fps'], classes=CLASSES, seuil=reglages().seuil,
                     seuil_analyse=r.get('seuil_analyse'),        # nul pour une analyse antérieure à cet ajout
+                    zones=r.get('zones'),                        # celles qui ont servi à cette analyse
                     courbe=r['courbe'], evenements=[vue(e) for e in store.evenements(analyse_id=id_)])
 
     @app.get('/v1/analyses/{id_}/squelette')
@@ -314,6 +339,34 @@ def create_app(dossier=None, horloge=time.time, detecteur=None, tracker=None, ta
                                          f"{ligne['fa_par_heure'] * 24:.1f} fausses alarmes/jour"
                                          + ('' if tenu else ' (budget impossible à tenir : seuil le plus strict)'))
         return lire_reglages()
+
+    def nom_chambre(chambre: str = Query(min_length=1, max_length=80)):
+        if not chambre.strip():
+            raise HTTPException(422, 'chambre vide')
+        return chambre.strip()                                  # comme à l'envoi d'une analyse
+
+    @app.get('/v1/zones')
+    def lire_zones(chambre: str = Depends(nom_chambre)):
+        return dict(chambre=chambre, **(store.zones(chambre) or dict(w=None, h=None, surfaces=[], maj_le=None)))
+
+    @app.put('/v1/zones')
+    def dessiner_zones(corps: Zones, chambre: str = Depends(nom_chambre)):
+        """Vaut pour les prochaines analyses de la chambre, et pour celle sur laquelle on a dessiné. Les autres analyses passées
+        gardent leur description : le lit a pu être déplacé depuis."""
+        zones, id_ = corps.model_dump(exclude={'analyse_id'}), corps.analyse_id
+        if id_ is not None:
+            a = trouver(id_)
+            if a['chambre'] != chambre or a['etat'] != 'termine':
+                raise HTTPException(409, "cette analyse n'est pas une analyse terminée de cette chambre")
+            with np.load(dossier / 'squelettes' / f'{id_}.npz', allow_pickle=False) as z:
+                sk, fps, size = z['sk'], float(z['fps']), [int(v) for v in z['size']] if 'size' in z.files else None
+            if size is not None and size != [corps.w, corps.h]:
+                raise HTTPException(409, "la taille de l'image ne correspond pas à cette analyse")
+            surfaces = adapter(zones, size)
+            store.decrire(id_, surfaces, {e['id']: surfaces and relation(sk, fps, surfaces, e['debut_s'], e['fin_s'])
+                                          for e in store.evenements(analyse_id=id_) if e['montre'] != 0})
+        store.regler_zones(chambre, zones, horloge())
+        return lire_zones(chambre)
 
     @app.websocket('/v1/ws/alerts')
     async def flux(ws: WebSocket):

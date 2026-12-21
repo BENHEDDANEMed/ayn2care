@@ -5,6 +5,7 @@ import { CartesianGrid, Line, LineChart, ReferenceArea, ReferenceLine, Responsiv
 import { squelette as lireSquelette } from "../api.js";
 import { cadre, etape, OS, pose, videoDe } from "../lecture.js";
 import { decimal, score, secondes } from "../textes.js";
+import { parProfondeur, Zone } from "./Plan.jsx";
 import { Carte, EnTete, InfoBulle } from "./ui.jsx";
 
 const PAS_CLAVIER = 0.5; // secondes par appui sur une flèche
@@ -49,7 +50,7 @@ function useLecture(duree, fps, depart) {
   return { video, t, joue, rejoue, aller, basculer };
 }
 
-function Squelette({ donnees, t }) {
+function Squelette({ donnees, zones, t }) {
   const boite = useMemo(() => cadre(donnees), [donnees]);
   const points = pose(donnees, t);
   const perdu = points.every((p) => !p);
@@ -57,6 +58,7 @@ function Squelette({ donnees, t }) {
   return (
     <div className="relative min-h-0 min-w-0 overflow-hidden rounded-xl bg-sapin pile:aspect-[4/3] vue:flex-1">
       <svg viewBox={boite.join(" ")} className="absolute inset-0 size-full" role="img" aria-label={perdu ? "Squelette perdu" : `Squelette de la personne à ${secondes(t)}`}>
+        {parProfondeur(zones ?? []).map((s) => <Zone key={s.i} s={s} unite={Math.max(boite[2], boite[3]) / 100} />)}
         <g stroke="var(--color-citron)" strokeWidth={trait} strokeLinecap="round">
           {OS.map(([a, b]) => points[a] && points[b] && <line key={`${a}-${b}`} x1={points[a][0]} y1={points[a][1]} x2={points[b][0]} y2={points[b][1]} />)}
         </g>
@@ -141,7 +143,7 @@ function Commandes({ donnees, chrono, seuil, video }) {
           {avecVideo && <video ref={l.video} src={url} muted playsInline preload="auto" onError={() => setIllisible(true)}
             onLoadedMetadata={(ev) => { ev.currentTarget.currentTime = l.t; }} aria-label="Vidéo envoyée"
             className={`min-h-0 min-w-0 rounded-xl bg-[#101a14] object-contain pile:aspect-[4/3] vue:flex-1 ${masquee ? "hidden" : ""}`} />}
-          <Squelette donnees={donnees} t={l.t} />
+          <Squelette donnees={donnees} zones={chrono.zones} t={l.t} />
         </div>
         {chrono.courbe.length ? <CourbeChute chrono={chrono} seuil={seuil} t={l.t} rejoue={l.rejoue} aller={aller} />
           : <p className="text-gris">Pas de courbe : la vidéo est trop courte ou la personne trop peu visible.</p>}

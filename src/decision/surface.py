@@ -1,6 +1,6 @@
 """Relation personne-surface : sur quoi la personne est-elle, avant et après l'alarme ? (lit, canapé, chaise, sol)
 
-État : PROPOSITION, non branchée dans `decider`. Ce module DÉCRIT, il n'annule jamais une alerte : une chute du lit, ou sur le lit, reste une chute.
+État : branchée dans `pipeline.py` pour DÉCRIRE une alerte (zones dessinées par chambre), pas dans `decider`. Elle n'annule jamais une alerte : une chute du lit, ou sur le lit, reste une chute.
 
 Surfaces : [{'classe': 'lit', 'polygone': [[x, y], ...], 'score': 0.9}], en pixels de l'image du squelette (format proposé pour `scene.json`).
 Méthode : corps couché (tronc à plus de `ANGLE_COUCHE` de la verticale) -> surface sous l'ensemble tronc, bassin et genoux ;
@@ -29,6 +29,15 @@ def valider(surfaces):
         if s['classe'] not in CLASSES: raise ValueError(f"classe de surface inconnue : « {s['classe']} » (attendu : {', '.join(CLASSES)})")
         if np.asarray(s['polygone'], float).ndim != 2 or np.shape(s['polygone'])[0] < 3 or np.shape(s['polygone'])[1] != 2: raise ValueError('un polygone demande au moins 3 points [x, y]')
     return [s for s in surfaces if s.get('score', 1) >= MIN_SCORE]
+
+
+def adapter(zones, size):
+    """Zones d'une chambre {w, h, surfaces} -> surfaces à la taille de cette vidéo. None si rien n'est dessiné, si la taille est
+    inconnue ou si les proportions diffèrent de plus de 2 % : ce n'est alors plus la même vue, et une position serait fausse."""
+    if not zones or not zones['surfaces'] or size is None: return None
+    fx, fy = size[0] / zones['w'], size[1] / zones['h']
+    if abs(fx / fy - 1) > .02: return None
+    return [dict(s, polygone=[[round(x * fx, 1), round(y * fy, 1)] for x, y in s['polygone']]) for s in zones['surfaces']]
 
 
 def appui(points, surfaces):

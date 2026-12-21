@@ -50,7 +50,7 @@ Seuil choisi sur les autres scènes, budget 20 %, modèle seul (sans second rega
 - **Le seuil ne se transporte pas.** Réglé pour 20 % sur Le2i, il touche 49 % des vidéos sans chute d'UR Fall avec le GRU.
 - Ces chiffres ne remplacent pas ceux du rapport (87,9 % à seuil 0,5) : ils répondent à une autre question, à budget imposé.
 
-## 4. Lit ou sol : `src/decision/surface.py` (proposition, non branchée)
+## 4. Lit ou sol : `src/decision/surface.py` (description, sans effet sur les alertes)
 
 Entrée : squelette et surfaces, au format proposé pour `scene.json` :
 
@@ -61,6 +61,7 @@ Entrée : squelette et surfaces, au format proposé pour `scene.json` :
 Classes : `lit`, `canape`, `chaise`, `fauteuil_roulant`, `sol`. Coordonnées en pixels de l'image du squelette.
 Sortie : surface avant, surface après, trajet (par exemple `lit -> sol`) et part d'images lisibles.
 
+- Dans l'application, les surfaces viennent des **zones dessinées par chambre** (page `Zones`, route `/v1/zones`), au même format que `scene.json`.
 - Le module **décrit** et n'annule rien. La règle de décision viendra quand elle pourra être mesurée sur de vraies scènes.
 - Testé seulement sur des squelettes simulés. Il manque les surfaces des 19 vidéos « s'allonger ».
 - Limite principale : tout se passe dans l'image, sans profondeur.

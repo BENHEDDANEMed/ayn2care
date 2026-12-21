@@ -2,7 +2,7 @@ import { Eye } from "lucide-react";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { court, duree, lieu, phrase } from "../textes.js";
+import { court, duree, lieu, phrase, position, SURFACES } from "../textes.js";
 
 /** Une alerte ouverte et ses deux actions. `large` : texte et boutons sur la même ligne (bandeau, page Alertes).
     `compacte` : deux lignes, pour montrer plusieurs alertes à la fois ; la phrase entière reste lue et au survol. */
@@ -13,12 +13,14 @@ export default function CarteAlerte({ e, large = false, compacte = false }) {
   const reste = delaiEscalade === null ? null : delaiEscalade - depuis;
   const suite = e.alerte === "escaladee" ? " · Escaladée (simulation)"
     : reste === null ? "" : reste > 0 ? ` · Escalade dans ${duree(Math.ceil(reste))}` : " · Escalade en cours";
+  const plan = position(e);
+  const ou = SURFACES[e.surface?.apres]?.[1];
   const jyVais = async () => { setEnvoi(true); await prendreEnCharge(e); setEnvoi(false); };
   if (compacte) {
     return (
-      <div className="tache flex items-center gap-3 px-3 py-2" title={phrase(e.raison)}>
+      <div className="tache flex items-center gap-3 px-3 py-2" title={plan ? `${phrase(e.raison)} D'après le plan : ${plan}.` : phrase(e.raison)}>
         <div className="min-w-0 flex-1 leading-snug">
-          <p className="relative truncate"><b>{lieu(e)}</b><span aria-hidden> · {court(e.raison)}</span><span role="alert" className="sr-only">{lieu(e)}. {phrase(e.raison)}</span></p>
+          <p className="relative truncate"><b>{lieu(e)}</b><span aria-hidden> · {court(e.raison)}{ou && ` · plan : ${ou}`}</span><span role="alert" className="sr-only">{lieu(e)}. {phrase(e.raison)}{plan && ` D'après le plan : ${plan}.`}</span></p>
           <p className="truncate text-[0.88rem] text-brume tabular-nums">Il y a {duree(depuis)}{suite}</p>
         </div>
         <button className="bouton !px-4" aria-label={`J'y vais, ${lieu(e)}`} onClick={jyVais} disabled={envoi}>J'y vais</button>
@@ -33,6 +35,7 @@ export default function CarteAlerte({ e, large = false, compacte = false }) {
         <div className="leading-snug">
           {/* role=alert porte seulement le texte fixe : le compte à rebours ne doit pas être relu chaque seconde */}
           <p role="alert"><b>{lieu(e)}.</b> {phrase(e.raison)}</p>
+          {plan && <p className="text-[0.92rem]">D'après le plan : {plan}.</p>}
           <p className="mt-0.5 text-[0.88rem] text-brume tabular-nums">Il y a {duree(depuis)}{suite}</p>
         </div>
       </div>

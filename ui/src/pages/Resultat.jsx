@@ -1,5 +1,5 @@
 // Résultat d'une analyse : trois réponses, puis les deux regards, puis le lecteur et les détails techniques.
-import { Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
+import { BedDouble, Circle, CircleCheck, Eye, ListChecks, LoaderCircle, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { analyse as lireAnalyse, chronologie } from "../api.js";
@@ -7,7 +7,7 @@ import { Titre } from "../composants/Cadre.jsx";
 import Lecteur from "../composants/Lecteur.jsx";
 import { Carte, EnTete, Panne, Pastille } from "../composants/ui.jsx";
 import { useDonnees, useMaintenant } from "../donnees.jsx";
-import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, pourcent, score, secondes, troisReponses } from "../textes.js";
+import { CLASSES, decideSeul, decimal, duree, erreurAnalyse, lieu, phrase, position, pourcent, score, secondes, troisReponses } from "../textes.js";
 
 // Choix d'AFFICHAGE, pas une mesure : sous 60 % d'images avec une personne visible, on demande de vérifier.
 const COUVERTURE_FAIBLE = 0.6;
@@ -49,6 +49,7 @@ function DeuxRegards({ chrono, seuil }) {
             {/* ici c'est la décision qui compte ; le suivi de l'alerte est sur la page Alertes */}
             <Pastille etat={e.statut} />
             <p className="mt-2">{decideSeul(e) && <b>Décidé par le second regard. </b>}{phrase(e.raison)}</p>
+            {position(e) && <p className="mt-1"><b>D'après le plan :</b> {position(e)}.</p>}
             <p className="text-gris">Décidé à {secondes(e.t_alerte_s)} dans la vidéo</p>
           </div>
         ))}
@@ -127,6 +128,7 @@ export default function Resultat() {
   return (
     <>
       <Titre titre={a?.titre || "Résultat"} sousTitre={a ? lieu(a) : ""}>
+        {chrono && a.chambre && <Link to={`/analyses/${id}/zones`} className="bouton bouton-clair"><BedDouble className="size-4.5" aria-hidden />{chrono.zones ? "Modifier les zones" : "Dessiner le lit et le sol"}</Link>}
         <Link to="/analyser" className="bouton"><Plus className="size-4.5" aria-hidden />Nouvelle analyse</Link>
       </Titre>
       {erreur && <Panne>{erreur}</Panne>}

@@ -6,6 +6,7 @@ import Alertes from "./pages/Alertes.jsx";
 import Analyser from "./pages/Analyser.jsx";
 import Poste from "./pages/Poste.jsx";
 import Resultat from "./pages/Resultat.jsx";
+import Zones from "./pages/Zones.jsx";
 
 export default function App() {
   return (
@@ -16,6 +17,7 @@ export default function App() {
           <Route path="/" element={<Poste />} />
           <Route path="/analyser" element={<Analyser />} />
           <Route path="/analyses/:id" element={<Resultat />} />
+          <Route path="/analyses/:id/zones" element={<Zones />} />
           <Route path="/alertes" element={<Alertes />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

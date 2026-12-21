@@ -50,6 +50,9 @@ export const accuser = (id, par) => appeler(`/v1/events/${id}/ack`, enJson({ par
 export const qualifier = (id, verdict, commentaire) =>
   appeler(`/v1/events/${id}/feedback`, enJson({ verdict, commentaire: commentaire || null }));
 
+export const zones = (chambre) => appeler(`/v1/zones?chambre=${encodeURIComponent(chambre)}`);
+export const dessinerZones = (chambre, corps) => appeler(`/v1/zones?chambre=${encodeURIComponent(chambre)}`, { ...enJson(corps), method: "PUT" });
+
 /** Envoi d'une vidéo ou d'un squelette .npz -> identifiant de l'analyse. Jusqu'à 300 Mo, donc 10 minutes au plus. */
 export async function envoyer(fichier, nom, chambre, titre) {
   const corps = new FormData();

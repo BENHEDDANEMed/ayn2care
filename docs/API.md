@@ -31,6 +31,7 @@ son SHA-256 est renvoyé par `/v1/model`.
 | POST | `/v1/events/{id}/ack` `{"par": "..."}` | « J'y vais » ; seul le premier accusé compte |
 | POST | `/v1/events/{id}/feedback` `{"verdict": "vraie_chute"\|"fausse_alarme"\|"autre", "commentaire": "..."}` | Qualification ; `commentaire` facultatif (500 caractères au plus) : absent, le précédent est gardé |
 | GET, PUT | `/v1/settings`, `/v1/settings/alarm-budget` `{"fausses_alarmes_par_jour": 1}` | Budget -> seuil |
+| GET, PUT | `/v1/zones?chambre=` `{"w": 320, "h": 240, "surfaces": [{"classe": "lit", "polygone": [[x, y], ...]}], "analyse_id": "..."}` | Lit, canapé, chaise, fauteuil roulant, sol, dessinés pour une chambre (12 zones, 3 à 20 points, dans l'image). `analyse_id` facultatif : recalcule la description de cette analyse |
 | WS | `/v1/ws/alerts` | `bonjour` (alertes ouvertes), puis `alerte`, `escalade`, `accuse` |
 | GET | `/health`, `/v1/model` | Santé ; version et empreinte du modèle |
 
@@ -42,6 +43,12 @@ son SHA-256 est renvoyé par `/v1/model`.
 - **Budget -> seuil** : lu dans `models/budget_seuils.json` (`[{seuil, fa_par_heure, rappel}]`), à produire avec B1
   sur les prédictions hors-pli. Choisit le meilleur rappel qui tient le budget. Sans ce fichier, le seuil reste 0,5 et
   `/v1/settings` le dit.
+- **Zones d'une chambre** : chaque événement reçoit `surface` (`avant`, `apres`, `posture_apres`, `trajet`, `lisible`), ou
+  `null` si rien n'est dessiné ou si la vidéo n'a pas les mêmes proportions que le dessin. C'est une **description** : elle ne
+  change ni verdict, ni alerte, ni escalade. Un nouveau dessin vaut pour les prochaines analyses ; les anciennes gardent leur
+  description, car le lit a pu être déplacé. `timeline` renvoie `zones`, celles qui ont servi.
+- **Plusieurs personnes** : chacune est décrite avec son propre squelette. Seul le squelette montré est gardé, donc un dessin
+  fait après coup ne recalcule que les événements de cette personne.
 - **Analyse en tâche de fond** : l'envoi répond tout de suite (202) ; l'interface interroge l'état.
 - **Non fait ici** : comptes et rôles, flux caméra en direct (P2).
 

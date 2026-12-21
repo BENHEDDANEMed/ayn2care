@@ -2,9 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
-import { cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
+import CarteAlerte from "./composants/CarteAlerte.jsx";
+import { FournisseurDonnees } from "./donnees.jsx";
+import { borner, cadre, etape, garderVideo, pose, videoDe } from "./lecture.js";
 import { chambres, chambresPrioritaires, elements, frise, indicateurs, parRaison } from "./nuit.js";
-import { duree, erreurAnalyse, lieu, parUrgence, phrase, secondes, troisReponses } from "./textes.js";
+import { duree, erreurAnalyse, lieu, parUrgence, phrase, position, secondes, troisReponses } from "./textes.js";
 
 const ev = (id, o = {}) => {
   const e = { id, analyse_id: `a${id}`, statut: "confirme", raison: "au sol, immobile", confiance: 1, alerte_le: null, ack_le: null,
@@ -180,6 +182,48 @@ describe("Écrans", () => {
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     ouvrir("/");
     await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("L'API ne répond pas."));
+  });
+});
+
+describe("Zones d'une chambre", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it("dit où est la personne, et rien quand aucune zone n'est dessinée", () => {
+    const p = (avant, apres, posture_apres = "couchee") => position({ surface: { avant, apres, posture_apres } });
+    expect([p("sol", "lit"), p("lit", "sol"), p("sol", "sol"), p("inconnu", "sol", "droite"), p("sol", "inconnu"), position({ surface: null }), position({})])
+      .toEqual(["allongée sur le lit, avant : au sol", "allongée au sol, avant : sur le lit", "allongée au sol", "redressée, pieds au sol", "position incertaine", null, null]);
+  });
+  it("montre la position sur la carte courte comme sur la carte entière, à côté de la raison", () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => [] })));
+    const e = ev(1, { alerte_le: 1, surface: { avant: "sol", apres: "lit", posture_apres: "couchee" } });
+    const carte = (props) => render(<MemoryRouter><FournisseurDonnees><CarteAlerte e={e} {...props} /></FournisseurDonnees></MemoryRouter>);
+    carte({ compacte: true });
+    expect(screen.getByText(/· Au sol · plan : sur le lit/)).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent("La personne est au sol et ne bouge plus. D'après le plan : allongée sur le lit, avant : au sol.");
+    cleanup();
+    carte({});
+    expect(screen.getByText("D'après le plan : allongée sur le lit, avant : au sol.")).toBeInTheDocument();
+  });
+  it("ne sort jamais de l'image", () => {
+    const carre = [[10, 10], [20, 10], [20, 20], [10, 20]];
+    expect(borner(carre, 0, -50, 5, 100, 50)[0]).toEqual([0, 15]);
+    expect(borner(carre, null, 500, -50, 100, 50)).toEqual([[90, 0], [100, 0], [100, 10], [90, 10]]); // la forme est gardée
+  });
+  it("ajoute un lit, déplace un coin au clavier et l'enregistre", async () => {
+    const points = [Array.from({ length: 17 }, () => [100, 100, 1])];
+    const corps = { "/api/v1/analyses/x": { analysis_id: "x", etat: "termine", verdict: "pas_de_chute", explication: ["aucune descente suspecte"], couverture_squelette: 1, duree_s: 4, chambre: "4 bis" },
+      "/api/v1/analyses/x/timeline": { courbe: [], evenements: [], seuil: 0.5, duree_s: 4 }, "/api/v1/analyses/x/squelette": { fps: 2, size: [320, 240], points },
+      "/api/v1/zones?chambre=4%20bis": { w: 160, h: 120, surfaces: [{ classe: "sol", polygone: [[0, 50], [160, 50], [160, 120]] }] } };
+    vi.stubGlobal("fetch", vi.fn(async (url) => ({ ok: true, status: 200, json: async () => corps[url] ?? [] })));
+    render(<MemoryRouter initialEntries={["/analyses/x/zones"]}><App /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole("button", { name: "Ajouter : Lit" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: /Lit, coin 1 sur 4/ }), { key: "ArrowLeft" });
+    fireEvent.click(screen.getByRole("button", { name: "Enregistrer" }));
+    expect(await screen.findByText("Zones enregistrées pour cette chambre.")).toBeInTheDocument();
+    const [, options] = fetch.mock.calls.find(([, o]) => o?.method === "PUT");
+    const envoye = JSON.parse(options.body);
+    expect(envoye).toMatchObject({ w: 320, h: 240, analyse_id: "x" });
+    expect(envoye.surfaces[0]).toEqual({ classe: "sol", polygone: [[0, 100], [320, 100], [320, 240]] }); // remis à la taille de cette vidéo
+    expect(envoye.surfaces[1].polygone[0][0]).toBeCloseTo(96 - 3.2);
   });
 });
 

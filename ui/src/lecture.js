@@ -22,6 +22,15 @@ export function cadre({ size, points }) {
   return x1 > x0 && y1 > y0 ? [x0 - 10, y0 - 10, x1 - x0 + 20, y1 - y0 + 20] : [0, 0, 320, 240];
 }
 
+/** Déplace un coin (ou toute la zone si `coin` est nul) sans jamais sortir de l'image. */
+export function borner(polygone, coin, dx, dy, w, h) {
+  const limite = (v, max) => Math.min(max, Math.max(0, v));
+  if (coin !== null) return polygone.map(([x, y], i) => (i === coin ? [limite(x + dx, w), limite(y + dy, h)] : [x, y]));
+  const [xs, ys] = [0, 1].map((k) => polygone.map((p) => p[k]));
+  const [mx, my] = [Math.min(w - Math.max(...xs), Math.max(-Math.min(...xs), dx)), Math.min(h - Math.max(...ys), Math.max(-Math.min(...ys), dy))];
+  return polygone.map(([x, y]) => [x + mx, y + my]);
+}
+
 /** Ce que le système savait à l'instant t. Une fenêtre centrée sur `t` n'est connue qu'à `t_dispo`, 1,5 s plus tard. */
 export function etape({ courbe, evenements }, seuil, t) {
   if (!courbe.length && !evenements.length) return { texte: "Non analysé", etat: "suspect" };
